@@ -1,0 +1,5 @@
+version: 1
+specs: [spec.md]
+prefixes:
+  REQ: { role: requirement, pattern: '^REQ-\d{2}-\d{2,3}$' }
+  AC:  { role: criterion,   pattern: '^AC-23-\d{2}$' }

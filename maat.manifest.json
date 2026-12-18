@@ -1,0 +1,442 @@
+{
+  "coverage": {
+    "AC-01": [
+      "test/manifest.test.ts::manifest > AC-01 nessuna richiesta di rete: il sorgente non usa moduli di rete",
+      "test/manifest.test.ts::manifest > AC-01 verify e manifest in processi distinti: output identici byte per byte"
+    ],
+    "AC-02": [
+      "test/lint.test.ts::lint > AC-02 segnala duplicato, pendente e fuori schema con file e riga; ignora il codice; exit 1",
+      "test/parser.test.ts::parser > AC-02 REQ-05 ignora ID in front-matter, blocchi di codice e codice inline"
+    ],
+    "AC-03": [
+      "test/nexum.test.ts::fixture Nexum > AC-03 ogni REQ-01…REQ-10 è segnalato fuori schema; lo schema REQ-<sez>-<n> non produce nulla"
+    ],
+    "AC-04": [
+      "test/verify.test.ts::verify > AC-04 sei casi, sei stati nell'ordine atteso"
+    ],
+    "AC-05": [
+      "test/config.test.ts::config > AC-05 config con chiave sconosciuta: messaggio con chiave e motivo, exit 2",
+      "test/config.test.ts::config > AC-05 config con regex non compilabile: exit 2",
+      "test/config.test.ts::config > AC-05 config mancante: exit 2",
+      "test/config.test.ts::config > AC-05 config senza prefisso criterion: exit 2",
+      "test/junit.test.ts::junit > REQ-12 AC-05 XML troncato: errore con nome file",
+      "test/verify.test.ts::verify > AC-05 exit 0 con --phase F1, 1 con --phase F2, 2 con JUnit troncato",
+      "test/verify.test.ts::verify > AC-05 fase sconosciuta: exit 2"
+    ],
+    "AC-06": [
+      "test/junit.test.ts::junit > AC-06 go: stessi stati degli altri framework",
+      "test/junit.test.ts::junit > AC-06 jest: stessi stati degli altri framework",
+      "test/junit.test.ts::junit > AC-06 pytest: stessi stati degli altri framework",
+      "test/junit.test.ts::junit > AC-06 xunit: stessi stati degli altri framework"
+    ],
+    "AC-07": [
+      "test/manifest.test.ts::manifest > AC-07 ID spariti dalla spec sono segnalati",
+      "test/manifest.test.ts::manifest > AC-07 rimuovendo l'unico test che copre un criterio: segnalazione ed exit 1"
+    ],
+    "AC-08": [
+      "test/selfcheck.test.ts::collaudo su sé stessa > AC-08 maat lint sul repository stesso esce con 0"
+    ],
+    "AC-09": [],
+    "AC-10": [],
+    "AC-11": []
+  },
+  "definitions": [
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-01",
+      "line": 132,
+      "phase": "F1",
+      "refs": [
+        "OBJ-01",
+        "REQ-16",
+        "REQ-17"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-02",
+      "line": 138,
+      "phase": "F1",
+      "refs": [
+        "REQ-04",
+        "REQ-05",
+        "REQ-07",
+        "REQ-08"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-03",
+      "line": 144,
+      "phase": "F1",
+      "refs": [
+        "REQ-07"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-04",
+      "line": 150,
+      "phase": "F1",
+      "refs": [
+        "REQ-10",
+        "REQ-11",
+        "REQ-13"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-05",
+      "line": 156,
+      "phase": "F1",
+      "refs": [
+        "REQ-03",
+        "REQ-09",
+        "REQ-12",
+        "REQ-14",
+        "REQ-15"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-06",
+      "line": 162,
+      "phase": "F1",
+      "refs": [
+        "OBJ-03",
+        "REQ-10"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-07",
+      "line": 168,
+      "phase": "F1",
+      "refs": [
+        "REQ-17",
+        "REQ-18"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-08",
+      "line": 174,
+      "phase": "F1",
+      "refs": [
+        "OBJ-02"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-09",
+      "line": 180,
+      "phase": "F2",
+      "refs": [
+        "DEC-06",
+        "REQ-20",
+        "REQ-22"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-10",
+      "line": 186,
+      "phase": "F2",
+      "refs": [
+        "DEC-05",
+        "DEC-09",
+        "REQ-21"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-11",
+      "line": 192,
+      "phase": "F3",
+      "refs": [
+        "OBJ-03",
+        "REQ-23"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-01",
+      "line": 42,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-02",
+      "line": 43,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-03",
+      "line": 44,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-04",
+      "line": 45,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-05",
+      "line": 46,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-06",
+      "line": 47,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-07",
+      "line": 48,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-08",
+      "line": 49,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-09",
+      "line": 50,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-10",
+      "line": 51,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "OBJ-01",
+      "line": 18,
+      "refs": [],
+      "role": "objective"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "OBJ-02",
+      "line": 19,
+      "refs": [],
+      "role": "objective"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "OBJ-03",
+      "line": 20,
+      "refs": [],
+      "role": "objective"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-01",
+      "line": 59,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-02",
+      "line": 61,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-03",
+      "line": 63,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-04",
+      "line": 67,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-05",
+      "line": 69,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-06",
+      "line": 71,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-07",
+      "line": 75,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-08",
+      "line": 77,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-09",
+      "line": 79,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-10",
+      "line": 83,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-11",
+      "line": 85,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-12",
+      "line": 87,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-13",
+      "line": 91,
+      "refs": [
+        "REQ-20"
+      ],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-14",
+      "line": 99,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-15",
+      "line": 101,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-16",
+      "line": 103,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-17",
+      "line": 107,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-18",
+      "line": 109,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-19",
+      "line": 111,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-20",
+      "line": 115,
+      "refs": [
+        "DEC-09"
+      ],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-21",
+      "line": 120,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-22",
+      "line": 122,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-23",
+      "line": 126,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-24",
+      "line": 128,
+      "refs": [],
+      "role": "requirement"
+    }
+  ],
+  "exceptions": {
+    "ids": [],
+    "manual": [],
+    "owners": {}
+  },
+  "schemaVersion": 1
+}

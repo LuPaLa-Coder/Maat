@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fixture scritta a mano, imita l'output di JunitXml.TestLogger per xUnit. Non generata da un'esecuzione reale. -->
+<testsuites>
+  <testsuite name="Maat.Tests" tests="3" failures="1" skipped="1" time="0.5">
+    <testcase classname="Maat.Tests.Criteria" name="AC-01 passa" time="0.1" />
+    <testcase classname="Maat.Tests.Criteria" name="AC-02 fallisce" time="0.1">
+      <failure message="Assert.Equal() Failure" type="Xunit.Sdk.EqualException">stack</failure>
+    </testcase>
+    <testcase classname="Maat.Tests.Criteria" name="AC-03 saltato" time="0">
+      <skipped />
+    </testcase>
+  </testsuite>
+</testsuites>

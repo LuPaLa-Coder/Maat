@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+import { realpathSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { DEFAULT_CONFIG_FILE, initConfig } from "./config.js";
+import { MaatError } from "./errors.js";
+import { parseJunit, type TestResult } from "./junit.js";
+import { formatFinding, lint, lintExitCode } from "./lint.js";
+import { buildManifest, checkManifest, readManifest, writeManifest, MANIFEST_FILE } from "./manifest.js";
+import { expandGlobs, loadProject, readText, type Project } from "./project.js";
+import { renderJson } from "./report/json.js";
+import { renderMarkdown } from "./report/markdown.js";
+import { verify, verifyExitCode } from "./verify.js";
+
+export interface Io {
+  stdout: (s: string) => void;
+  stderr: (s: string) => void;
+  cwd: string;
+}
+
+const USAGE = `Uso: maat <comando> [opzioni]
+
+Comandi:
+  init [--force]                       crea maat.config.yml
+  lint                                 controlli statici sugli ID della spec
+  verify [--phase F] [--format md|json] [--out file]
+                                       calcola gli stati dai risultati JUnit
+  manifest [--check]                   genera o confronta maat.manifest.json
+  attest ID                            evidenza manuale (non disponibile in F1)
+
+Opzioni globali: --config <file>, --help, --version
+Exit code: 0 ok, 1 gate/lint/check non superato, 2 configurazione, input o uso errato.
+`;
+
+async function loadResults(project: Project): Promise<TestResult[]> {
+  const { config } = project;
+  if (config.junit.length === 0) {
+    throw new MaatError("config: results.junit: obbligatorio per questo comando", 2);
+  }
+  const files = await expandGlobs(config.root, config.junit);
+  const criterionPrefixes = config.prefixes.filter((p) => p.role === "criterion").map((p) => p.name);
+  return files.flatMap((f) => parseJunit(readText(config.root, f), f, criterionPrefixes));
+}
+
+export async function run(argv: readonly string[], io: Io): Promise<number> {
+  try {
+    const { values, positionals } = parseArgs({
+      args: [...argv],
+      allowPositionals: true,
+      options: {
+        config: { type: "string" },
+        force: { type: "boolean" },
+        phase: { type: "string" },
+        format: { type: "string" },
+        out: { type: "string" },
+        check: { type: "boolean" },
+        help: { type: "boolean", short: "h" },
+        version: { type: "boolean" },
+      },
+    });
+    const command = positionals[0];
+    if (values.help || command === undefined) {
+      (values.help ? io.stdout : io.stderr)(USAGE);
+      return values.help ? 0 : 2;
+    }
+    if (values.version) {
+      io.stdout("0.1.0\n");
+      return 0;
+    }
+    const configPath = resolve(io.cwd, values.config ?? DEFAULT_CONFIG_FILE);
+
+    switch (command) {
+      case "init": {
+        initConfig(configPath, values.force === true);
+        io.stdout(`creato ${values.config ?? DEFAULT_CONFIG_FILE}\n`);
+        return 0;
+      }
+      case "lint": {
+        const project = await loadProject(configPath);
+        const sources = await expandGlobs(project.config.root, project.config.testSources);
+        const texts = sources.map((f) => readText(project.config.root, f));
+        const findings = lint(project.spec, project.config, project.exceptions, texts);
+        for (const f of findings) io.stdout(`${formatFinding(f)}\n`);
+        return lintExitCode(findings);
+      }
+      case "verify": {
+        const format = values.format ?? "md";
+        if (format !== "md" && format !== "json") throw new MaatError(`--format ${format}: ammessi md, json`, 2);
+        const project = await loadProject(configPath);
+        const results = await loadResults(project);
+        const report = verify(project.spec, results, project.phases, values.phase);
+        const text = format === "json" ? renderJson(report) : renderMarkdown(report);
+        if (values.out) writeFileSync(resolve(io.cwd, values.out), text, "utf8");
+        else io.stdout(text);
+        return verifyExitCode(report);
+      }
+      case "manifest": {
+        const project = await loadProject(configPath);
+        const results = await loadResults(project);
+        const current = buildManifest(project.spec, results, project.exceptions);
+        if (values.check) {
+          const findings = checkManifest(readManifest(project.config.root), current);
+          for (const f of findings) io.stdout(`${MANIFEST_FILE}: ${f}\n`);
+          return findings.length > 0 ? 1 : 0;
+        }
+        writeManifest(project.config.root, current);
+        io.stdout(`scritto ${join(MANIFEST_FILE)}\n`);
+        return 0;
+      }
+      case "attest":
+        throw new MaatError("attest: non disponibile in F1 (evidenze manuali, fase F2)", 2);
+      default:
+        throw new MaatError(`comando sconosciuto: ${command}\n\n${USAGE}`, 2);
+    }
+  } catch (e) {
+    if (process.env["MAAT_DEBUG"] === "1" && e instanceof Error) io.stderr(`${e.stack ?? e.message}\n`);
+    if (e instanceof MaatError) {
+      io.stderr(`maat: ${e.message}\n`);
+      return e.exitCode;
+    }
+    if (e instanceof TypeError && (e as NodeJS.ErrnoException).code?.startsWith("ERR_PARSE_ARGS")) {
+      io.stderr(`maat: uso errato: ${e.message}\n`);
+      return 2;
+    }
+    io.stderr(`maat: errore interno: ${e instanceof Error ? e.message : String(e)}\n`);
+    return 2;
+  }
+}
+
+function isMain(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(entry)).href;
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
+  process.exitCode = await run(process.argv.slice(2), {
+    stdout: (s) => void process.stdout.write(s),
+    stderr: (s) => void process.stderr.write(s),
+    cwd: process.cwd(),
+  });
+}

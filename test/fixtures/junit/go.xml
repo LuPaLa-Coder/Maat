@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fixture scritta a mano, imita l'output di gotestsum --junitfile. Non generata da un'esecuzione reale. -->
+<testsuites tests="3" failures="1" errors="0" time="0.010">
+  <testsuite tests="3" failures="1" errors="0" id="0" name="example.com/maat/criteria" time="0.010">
+    <testcase classname="example.com/maat/criteria" name="TestCriteria/AC-01_passa" time="0.000"></testcase>
+    <testcase classname="example.com/maat/criteria" name="TestCriteria/AC-02_fallisce" time="0.000">
+      <failure message="Failed" type="">criteria_test.go:12: atteso 2, ottenuto 1</failure>
+    </testcase>
+    <testcase classname="example.com/maat/criteria" name="TestCriteria/AC-03_saltato" time="0.000">
+      <skipped message="criteria_test.go:20: saltato"></skipped>
+    </testcase>
+  </testsuite>
+</testsuites>

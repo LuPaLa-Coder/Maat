@@ -1,0 +1,9 @@
+## Maat: gate di verifica
+
+Questo progetto usa Maat. Regole per l'agente:
+
+1. Prima di implementare lancia `npx maat lint`. Se esce con codice diverso da 0, correggi la spec o gli ID prima di scrivere codice.
+2. Prima di dichiarare il lavoro completato lancia `npx maat verify --phase <F>` con la fase corrente.
+3. Non dichiarare mai il lavoro completato se `verify` esce con codice diverso da 0: riporta i criteri non superati.
+4. Non modificare `maat.manifest.json` a mano: si rigenera con `npx maat manifest`.
+5. Ogni test che copre un criterio cita l'ID nel nome (es. `AC-04 …`) o nella property `maat.covers`.

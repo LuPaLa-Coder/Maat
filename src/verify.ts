@@ -1,0 +1,119 @@
+import { MaatError } from "./errors.js";
+import type { TestResult, TestStatus } from "./junit.js";
+import { isCriterion, isDecision, type Criterion, type SpecModel } from "./spec/model.js";
+
+export type CriterionState = "SUPERATO" | "FALLITO" | "NON_ESEGUITO" | "NON_APPLICABILE";
+
+export interface CriterionReport {
+  id: string;
+  phase: string;
+  inScope: boolean;
+  state: CriterionState;
+  origin: "auto" | "manuale" | null;
+  reason: string;
+  tests: { id: string; status: TestStatus }[];
+}
+
+export interface VerifyReport {
+  schemaVersion: 1;
+  phase: string | null;
+  gate: "pass" | "fail";
+  criteria: CriterionReport[];
+  /** Conteggio dei soli criteri nel perimetro. */
+  summary: Record<CriterionState, number>;
+}
+
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+export function stateLabel(c: Pick<CriterionReport, "state" | "origin">): string {
+  return c.state === "SUPERATO" && c.origin ? `SUPERATO (${c.origin})` : c.state;
+}
+
+export function verify(
+  spec: SpecModel,
+  results: readonly TestResult[],
+  phases: readonly string[],
+  phase: string | undefined,
+): VerifyReport {
+  if (phase !== undefined && !phases.includes(phase)) {
+    throw new MaatError(`--phase ${phase}: fase sconosciuta (fasi: ${phases.join(", ")})`, 2);
+  }
+  const limit = phase === undefined ? Infinity : phases.indexOf(phase);
+
+  const criteria: Criterion[] = [];
+  const seen = new Set<string>();
+  for (const d of spec.definitions) {
+    if (isCriterion(d) && !seen.has(d.id)) {
+      seen.add(d.id);
+      criteria.push(d);
+    }
+  }
+  criteria.sort((a, b) => cmp(a.id, b.id));
+  const decisions = spec.definitions.filter(isDecision).filter((d) => d.status?.toLowerCase() === "approvata");
+
+  const coverage = new Map<string, TestResult[]>();
+  for (const r of results) {
+    for (const id of r.covers) {
+      const list = coverage.get(id) ?? [];
+      list.push(r);
+      coverage.set(id, list);
+    }
+  }
+
+  const summary: Record<CriterionState, number> = { SUPERATO: 0, FALLITO: 0, NON_ESEGUITO: 0, NON_APPLICABILE: 0 };
+  let gate: "pass" | "fail" = "pass";
+
+  const reports = criteria.map((c): CriterionReport => {
+    const idx = phases.indexOf(c.phase);
+    if (phase !== undefined && idx < 0) {
+      throw new MaatError(`${c.file}:${c.line}: ${c.id}: fase sconosciuta ${c.phase} (fasi: ${phases.join(", ")})`, 2);
+    }
+    const inScope = idx <= limit;
+    const verified = phase ?? c.phase;
+    const tests = (coverage.get(c.id) ?? [])
+      .map((t) => ({ id: t.id, status: t.status }))
+      .sort((a, b) => cmp(a.id, b.id) || cmp(a.status, b.status));
+    const failed = tests.filter((t) => t.status === "failed").length;
+    const passed = tests.filter((t) => t.status === "passed").length;
+
+    let state: CriterionState;
+    let origin: CriterionReport["origin"] = null;
+    let reason: string;
+    const excluder = decisions.find((d) =>
+      d.excludes.some((e) => e.ids.includes(c.id) && (e.phases.length === 0 || e.phases.includes(verified))),
+    );
+    if (excluder) {
+      state = "NON_APPLICABILE";
+      reason = `escluso da ${excluder.id}`;
+    } else if (failed > 0) {
+      state = "FALLITO";
+      reason = plural(failed, "test fallito", "test falliti");
+    } else if (c.undetermined) {
+      state = "NON_ESEGUITO";
+      reason = "soglia da determinare";
+    } else if (passed > 0) {
+      state = "SUPERATO";
+      origin = "auto";
+      reason = plural(passed, "test superato", "test superati");
+    } else {
+      state = "NON_ESEGUITO";
+      reason = tests.length > 0 ? "test solo saltati" : "nessun test lo copre";
+    }
+
+    if (inScope) {
+      summary[state]++;
+      if (state !== "SUPERATO" && state !== "NON_APPLICABILE") gate = "fail";
+    }
+    return { id: c.id, phase: c.phase, inScope, state, origin, reason, tests };
+  });
+
+  return { schemaVersion: 1, phase: phase ?? null, gate, criteria: reports, summary };
+}
+
+export function verifyExitCode(report: VerifyReport): number {
+  return report.gate === "pass" ? 0 : 1;
+}

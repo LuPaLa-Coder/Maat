@@ -1,0 +1,29 @@
+# Configurazione di Maat per il progetto Maat stesso (dogfooding, AC-08).
+version: 1
+
+specs:
+  - spec/**/*.md
+
+results:
+  junit:
+    - test-results/**/*.xml
+
+tests:
+  sources:
+    - test/**/*.test.ts
+
+phases: [F1, F2, F3, F4]
+
+prefixes:
+  OBJ: { role: objective,   pattern: '^OBJ-\d{2}$' }
+  DEC: { role: decision,    pattern: '^DEC-\d{2}$' }
+  REQ: { role: requirement, pattern: '^REQ-\d{2}$' }
+  AC:  { role: criterion,   pattern: '^AC-\d{2}$' }
+
+undetermined_markers: [DA_DETERMINARE, TBD]
+
+default_phase: F1
+
+approval:
+  mode: signed        # signed | author (vedi DEC-09)
+  approvers: []       # email o fingerprint delle chiavi

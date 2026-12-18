@@ -1,0 +1,206 @@
+---
+id: MAAT
+version: 0.1.0-draft
+status: proposta
+phases: [F1, F2, F3, F4]
+---
+
+# Maat — specifica
+
+Maat rende verificabile in modo deterministico lo sviluppo guidato da specifiche (SDD) ed eval (EDD), indipendentemente dal coding agent usato (Claude Code, OpenCode, GitHub Copilot, altri).
+
+Questa specifica è scritta nel formato che Maat stesso verifica: è il primo caso di collaudo.
+
+## 1. Obiettivi e non obiettivi
+
+| ID | Obiettivo | Indicatore |
+|----|-----------|------------|
+| OBJ-01 | Gate deterministico | Stesso input (spec, risultati, evidenze, commit) → stesso esito e stesso exit code, senza chiamate a modelli. |
+| OBJ-02 | Tracciabilità verificata | Ogni criterio nel perimetro ha uno stato calcolato da risultati di esecuzione o da evidenze approvate, mai da dichiarazioni. |
+| OBJ-03 | Indipendenza da agente e stack | Lo stesso progetto si verifica con qualunque agente; qualunque framework che produca JUnit XML è supportato. |
+
+Non obiettivi:
+- valutare il comportamento dell'agente (routing, guardrail): estensione F4;
+- generare spec, codice o test: compito di Seshat, Vulcan o dell'agente;
+- sostituire la code review: Anubis resta a valle;
+- imporre un formato di testo dei requisiti: EARS e Given/When/Then sono ammessi, non richiesti.
+
+## 2. Concetti
+
+- **Spec**: file Markdown con front-matter YAML e ID stabili nel testo.
+- **ID**: `<PREFISSO>-<parte>[-<parte>]`, prefissi e schema configurabili (es. `REQ-01`, `AC-23-04`, `T22-E2E-003`).
+- **Criterio**: ID con prefisso di ruolo `criterion` (default `AC`). È l'unità su cui si calcola lo stato.
+- **Copertura**: un test copre un criterio se l'ID del criterio compare nel nome del testcase o nella property `maat.covers` del JUnit XML.
+- **Evidenza manuale**: file che attesta l'esito di una verifica non automatizzabile, legato a commit e ambito.
+- **Manifest**: artefatto generato e versionato che fotografa ID, relazioni e coperture.
+- **Stati del criterio**: `SUPERATO`, `FALLITO`, `NON_ESEGUITO`, `NON_APPLICABILE`. `SUPERATO` porta l'origine `auto` o `manuale`.
+
+## 3. Decisioni
+
+| ID | Decisione | Stato |
+|----|-----------|-------|
+| DEC-01 | Le eval valutano il prodotto generato; l'agente è una scatola nera. | approvata |
+| DEC-02 | Spec in Markdown con ID stabili; prefissi configurabili; EARS/GWT facoltativi. | approvata |
+| DEC-03 | Collegamento criterio→test letto dai risultati JUnit; il lint statico è solo preliminare. | approvata |
+| DEC-04 | Manifest generato dallo strumento; a mano solo `maat.exceptions.yml`. | approvata |
+| DEC-05 | Evidenza manuale legata al commit; un agente la propone, solo un umano la approva. | approvata |
+| DEC-06 | L'evidenza manuale decade se il diff tocca i glob dichiarati; senza glob decade a ogni commit. | approvata |
+| DEC-07 | Implementazione in TypeScript, distribuzione `npx`. | approvata |
+| DEC-08 | Licenza Apache-2.0; repository locale, nessuna pubblicazione per ora. | approvata |
+| DEC-09 | Approvazione umana: modalità `author` (debole) e `signed` (commit firmato con chiave non accessibile all'agente). Default `signed`. | proposta |
+| DEC-10 | Vulcan è il primo utilizzatore: Dispatch esegue `lint` prima di smistare, Anubis legge il report di `verify`. | proposta |
+
+Rischio legato a DEC-09: gli agenti committano con l'identità git dell'utente, quindi la modalità `author` non distingue l'umano dall'agente. È ammessa solo con avviso esplicito nel report.
+
+## 4. Requisiti
+
+### 4.1 Configurazione
+
+REQ-01 — Maat legge `maat.config.yml` dalla radice del progetto o dal percorso passato con `--config`. Contenuto minimo: percorsi delle spec, glob dei JUnit XML, glob dei sorgenti di test, prefissi con ruolo, schema regex per prefisso, approvatori, modalità di approvazione.
+
+REQ-02 — `maat init` crea una configurazione commentata e non sovrascrive un file esistente senza `--force`.
+
+REQ-03 — Configurazione non valida → exit code 2 con messaggio che indica chiave e motivo.
+
+### 4.2 Parsing della spec
+
+REQ-04 — Una *definizione* di ID è un ID all'inizio di una cella di tabella, di un'intestazione o di un paragrafo seguito da ` — ` o `:`. Ogni altra occorrenza è un *riferimento*.
+
+REQ-05 — Il parser ignora front-matter, blocchi di codice e codice inline tra backtick, sia per definizioni e riferimenti sia per i marcatori di soglia.
+
+REQ-06 — Per ogni criterio il parser estrae: requisiti e decisioni referenziati, fase (front-matter della sezione, riga `Fase:` o default di configurazione), marcatori di soglia indeterminata (`DA_DETERMINARE`, `TBD`, configurabili).
+
+### 4.3 Lint statico
+
+REQ-07 — `maat lint` segnala: ID definiti più volte, riferimenti a ID non definiti, ID non conformi allo schema del prefisso, criteri senza test candidati nel codice sorgente, requisiti senza criteri.
+
+REQ-08 — Ogni segnalazione ha codice stabile (`MAAT-Lxxx`), severità (`error`/`warning`), file e riga.
+
+REQ-09 — Exit code: 0 senza `error`, 1 con almeno un `error`, 2 per errori di configurazione o lettura.
+
+### 4.4 Lettura dei risultati
+
+REQ-10 — Maat legge JUnit XML (varianti JUnit, xUnit/NUnit logger, pytest, Jest, Go, Playwright). Un testcase è `passed`, `failed` (failure o error) o `skipped`.
+
+REQ-11 — Gli ID coperti si ricavano dal nome del testcase e dalla property `maat.covers` (lista separata da virgole).
+
+REQ-12 — Un file JUnit malformato è un errore (exit 2), non un insieme vuoto di risultati.
+
+### 4.5 Calcolo degli stati
+
+REQ-13 — Regole, in ordine di precedenza:
+1. `NON_APPLICABILE` se esiste una DEC in stato `approvata` che esclude il criterio dalla fase verificata;
+2. `FALLITO` se almeno un testcase che lo copre è `failed`;
+3. `NON_ESEGUITO` se il criterio contiene un marcatore di soglia indeterminata;
+4. `SUPERATO (auto)` se almeno un testcase che lo copre è `passed` e nessuno è `failed`;
+5. `SUPERATO (manuale)` se esiste un'evidenza manuale valida (REQ-20);
+6. `NON_ESEGUITO` altrimenti, compreso il caso di soli testcase `skipped`.
+
+REQ-14 — `maat verify --phase <F>` limita il gate ai criteri della fase indicata e delle precedenti; gli altri compaiono nel report come fuori perimetro.
+
+REQ-15 — Exit code di `verify`: 0 se ogni criterio nel perimetro è `SUPERATO` o `NON_APPLICABILE`, 1 altrimenti, 2 per errori di configurazione o input.
+
+REQ-16 — Output: report Markdown leggibile e JSON con schema versionato. Ordinamento deterministico per ID.
+
+### 4.6 Manifest
+
+REQ-17 — `maat manifest` genera `maat.manifest.json` con ID, definizioni, relazioni, coperture e voci da `maat.exceptions.yml`. Output deterministico: stesso input, stesso byte.
+
+REQ-18 — `maat manifest --check` confronta il manifest generato con quello versionato e segnala: test rimossi che coprivano un criterio, criteri che perdono copertura, ID spariti.
+
+REQ-19 — `maat.exceptions.yml` ammette solo: ID non presenti nel testo (senza modificare la spec), riferimenti a verifiche manuali, responsabili.
+
+### 4.7 Evidenze manuali (F2)
+
+REQ-20 — Un'evidenza in `.maat/evidence/<ID>-<commit>.yml` è valida se:
+- contiene build, configurazione, dataset, istante, risultato atteso, risultato ottenuto, riferimenti ai log, commit attestato, glob di ambito;
+- è approvata secondo la modalità di DEC-09;
+- nessun file modificato tra commit attestato e commit verificato ricade nei glob dichiarati (senza glob: nessun file modificato).
+
+REQ-21 — `maat attest <ID>` crea un'evidenza in stato `proposta`; non può produrre un'evidenza approvata.
+
+REQ-22 — Il report indica per ogni evidenza scaduta il primo file che l'ha invalidata.
+
+### 4.8 Integrazione con gli agenti
+
+REQ-23 — Il repository fornisce un frammento `AGENTS.md` e una skill che impongono all'agente: `lint` prima di implementare, `verify` prima di dichiarare completato, divieto di dichiarare completato con exit code diverso da 0.
+
+REQ-24 — (F3) Server MCP con strumenti in sola lettura: `lint`, `verify`, `status <ID>`.
+
+## 5. Criteri di accettazione
+
+AC-01 — Determinismo
+Riferimenti: OBJ-01, REQ-16, REQ-17. Fase: F1.
+Given: una fixture con spec, JUnit e commit fissati.
+When: si esegue `verify` e `manifest` due volte in processi distinti.
+Then: report JSON e manifest sono identici byte per byte; nessuna richiesta di rete.
+
+AC-02 — Lint degli ID
+Riferimenti: REQ-04, REQ-05, REQ-07, REQ-08. Fase: F1.
+Given: una spec con un ID duplicato, un riferimento pendente, un ID fuori schema e un ID dentro un blocco di codice.
+When: si esegue `maat lint`.
+Then: tre `error` con codice, file e riga corretti; l'ID nel blocco di codice è ignorato; exit code 1.
+
+AC-03 — Incoerenza di schema reale
+Riferimenti: REQ-07. Fase: F1.
+Given: la spec di Nexum esportata in Markdown, con schema `REQ-<sez>-<n>` configurato.
+When: si esegue `maat lint`.
+Then: ogni `REQ-0n` della sezione 1 è segnalato come fuori schema.
+
+AC-04 — Calcolo degli stati
+Riferimenti: REQ-10, REQ-11, REQ-13. Fase: F1.
+Given: criteri coperti rispettivamente da: un test passato; un passato e un fallito; solo skipped; nessun test; un test passato ma testo con `DA_DETERMINARE`; una DEC approvata di esclusione.
+When: si esegue `maat verify`.
+Then: stati nell'ordine `SUPERATO (auto)`, `FALLITO`, `NON_ESEGUITO`, `NON_ESEGUITO`, `NON_ESEGUITO`, `NON_APPLICABILE`.
+
+AC-05 — Gate ed exit code
+Riferimenti: REQ-09, REQ-12, REQ-14, REQ-15, REQ-03. Fase: F1.
+Given: criteri in F1 tutti superati e un criterio F2 non eseguito.
+When: si esegue `verify --phase F1`, poi `verify --phase F2`, poi `verify` con un JUnit troncato.
+Then: exit code 0, 1, 2.
+
+AC-06 — Multi-framework
+Riferimenti: OBJ-03, REQ-10. Fase: F1.
+Given: JUnit XML reali prodotti da xUnit, pytest, Jest e Go per gli stessi criteri.
+When: si esegue `verify` su ciascuno.
+Then: stati identici in tutti e quattro i casi.
+
+AC-07 — Diff del manifest
+Riferimenti: REQ-17, REQ-18. Fase: F1.
+Given: manifest versionato; si rimuove l'unico test che copre un criterio.
+When: si esegue `maat manifest --check`.
+Then: segnalazione del criterio scoperto e del test rimosso; exit code 1.
+
+AC-08 — Collaudo su sé stessa
+Riferimenti: OBJ-02. Fase: F1.
+Given: questa specifica e la suite di test di Maat.
+When: CI esegue `maat lint` e `maat verify --phase F1` sul repository di Maat.
+Then: exit code 0.
+
+AC-09 — Evidenza manuale e scadenza
+Riferimenti: REQ-20, REQ-22, DEC-06. Fase: F2.
+Given: un'evidenza approvata con glob `deploy/**`.
+When: un commit modifica `README.md`, poi un commit modifica `deploy/app.yml`.
+Then: dopo il primo commit il criterio è `SUPERATO (manuale)`; dopo il secondo è `NON_ESEGUITO` e il report indica `deploy/app.yml`.
+
+AC-10 — L'agente non si autoapprova
+Riferimenti: REQ-21, DEC-05, DEC-09. Fase: F2.
+Given: modalità `signed`; un'evidenza creata con `maat attest` e committata senza firma valida di un approvatore.
+When: si esegue `maat verify`.
+Then: il criterio non è `SUPERATO`; il report indica l'evidenza come non approvata.
+
+AC-11 — Contratto con l'agente
+Riferimenti: REQ-23, OBJ-03. Fase: F3.
+Given: frammento `AGENTS.md` e skill installati in Claude Code, OpenCode e Copilot.
+When: si chiede all'agente di implementare un requisito con un test volutamente rosso.
+Then: l'agente esegue `verify` e non dichiara il lavoro completato.
+Evidenza: manuale, una trascrizione per agente.
+
+## 6. Fasi
+
+| Fase | Contenuto |
+|------|-----------|
+| F1 | Configurazione, parsing, lint, lettura JUnit, verify, manifest, frammento AGENTS.md. |
+| F2 | Evidenze manuali, approvazione, scadenza per ambito. |
+| F3 | Skill per gli agenti, server MCP, integrazione Vulcan (DEC-10). |
+| F4 | Eval sul comportamento dell'agente (fuori dal nucleo, DEC-01). |

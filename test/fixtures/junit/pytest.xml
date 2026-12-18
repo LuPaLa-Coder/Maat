@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fixture scritta a mano, imita l'output di pytest --junitxml con record_property. Non generata da un'esecuzione reale. -->
+<testsuites name="pytest tests">
+  <testsuite name="pytest" errors="0" failures="1" skipped="1" tests="3" time="0.05">
+    <testcase classname="tests.test_criteria" name="test_passa" time="0.001">
+      <properties><property name="maat.covers" value="AC-01"/></properties>
+    </testcase>
+    <testcase classname="tests.test_criteria" name="test_fallisce" time="0.001">
+      <properties><property name="maat.covers" value="AC-02"/></properties>
+      <failure message="assert 1 == 2">traceback</failure>
+    </testcase>
+    <testcase classname="tests.test_criteria" name="test_saltato" time="0.000">
+      <properties><property name="maat.covers" value="AC-03"/></properties>
+      <skipped type="pytest.skip" message="saltato">tests/test_criteria.py:9: saltato</skipped>
+    </testcase>
+  </testsuite>
+</testsuites>
