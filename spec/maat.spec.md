@@ -86,6 +86,8 @@ REQ-11 — Gli ID coperti si ricavano dal nome del testcase e dalla property `ma
 
 REQ-12 — Un file JUnit malformato è un errore (exit 2), non un insieme vuoto di risultati.
 
+REQ-25 — Un test può coprire un criterio anche con l'ID scritto in un'altra forma, dichiarata in `tests.id_forms` (per esempio `{prefix}{rest}` per riconoscere `CL16` come `CL-16`). Se nessuna forma lo riconduce a un criterio, il report segnala i test che citano un ID senza trattino.
+
 ### 4.5 Calcolo degli stati
 
 REQ-13 — Regole, in ordine di precedenza:
@@ -176,6 +178,12 @@ Riferimenti: OBJ-02. Fase: F1.
 Given: questa specifica e la suite di test di Maat.
 When: CI esegue `maat lint` e `maat verify --phase F1` sul repository di Maat.
 Then: exit code 0.
+
+AC-12 — Convenzioni di nome dei test
+Riferimenti: REQ-11, REQ-25. Fase: F1.
+Given: un criterio `CL-16` e un test chiamato `CL16_rifiuta_input`.
+When: si esegue `verify` senza e poi con `id_forms: ['{prefix}{rest}']`.
+Then: senza, il criterio è `NON_ESEGUITO` e il report contiene una nota sull'ID senza trattino; con, è `SUPERATO (auto)`.
 
 AC-09 — Evidenza manuale e scadenza
 Riferimenti: REQ-20, REQ-22, DEC-06. Fase: F2.

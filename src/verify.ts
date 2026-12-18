@@ -1,4 +1,5 @@
 import { MaatError } from "./errors.js";
+import { escapeForRegex } from "./ids.js";
 import type { TestResult, TestStatus } from "./junit.js";
 import { isCriterion, isDecision, type Criterion, type SpecModel } from "./spec/model.js";
 
@@ -21,6 +22,8 @@ export interface VerifyReport {
   criteria: CriterionReport[];
   /** Conteggio dei soli criteri nel perimetro. */
   summary: Record<CriterionState, number>;
+  /** Note diagnostiche deterministiche. */
+  hints: string[];
 }
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -111,7 +114,22 @@ export function verify(
     return { id: c.id, phase: c.phase, inScope, state, origin, reason, tests };
   });
 
-  return { schemaVersion: 1, phase: phase ?? null, gate, criteria: reports, summary };
+  const hints: string[] = [];
+  const prefixes = [...new Set(criteria.map((c) => c.prefix))];
+  if (prefixes.length > 0) {
+    const dashless = new RegExp(`(?<![A-Za-z0-9])(?:${prefixes.map(escapeForRegex).join("|")})\\d+(?![A-Za-z0-9])`);
+    const names = results.filter((r) => r.covers.length === 0).map((r) => r.name).sort(cmp);
+    const hits = names.filter((n) => dashless.test(n));
+    const example = hits[0] ? dashless.exec(hits[0])?.[0] : undefined;
+    if (example) {
+      hints.push(
+        `${hits.length} test citano un ID senza trattino (es. ${example}) e non coprono nessun criterio: ` +
+          "rinominali con il trattino, usa la property maat.covers o configura tests.id_forms",
+      );
+    }
+  }
+
+  return { schemaVersion: 1, phase: phase ?? null, gate, criteria: reports, summary, hints };
 }
 
 export function verifyExitCode(report: VerifyReport): number {

@@ -1,6 +1,6 @@
 import type { Config } from "./config.js";
 import type { Exceptions } from "./exceptions.js";
-import { buildIdMatcher } from "./ids.js";
+import { buildAliasMatcher, buildIdMatcher } from "./ids.js";
 import { isCriterion, type SpecModel } from "./spec/model.js";
 
 export type Severity = "error" | "warning";
@@ -49,8 +49,15 @@ export function lint(
   if (config.testSources.length > 0) {
     const criterionPrefixes = config.prefixes.filter((p) => p.role === "criterion").map((p) => p.name);
     const matcher = buildIdMatcher(criterionPrefixes);
+    const aliases = buildAliasMatcher(
+      spec.definitions.filter(isCriterion).map((d) => d.id),
+      config.testIdForms,
+    );
     const cited = new Set<string>();
-    for (const text of testSources) for (const t of matcher.find(text)) cited.add(t.id);
+    for (const text of testSources) {
+      for (const t of matcher.find(text)) cited.add(t.id);
+      for (const id of aliases.find(text)) cited.add(id);
+    }
     for (const d of spec.definitions) {
       if (isCriterion(d) && !cited.has(d.id)) {
         add("MAAT-L004", "warning", d.file, d.line, `criterio ${d.id} non citato in nessun sorgente di test`);

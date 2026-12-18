@@ -25,6 +25,8 @@ node dist/cli.js lint        # oppure, con il bin collegato: npx maat lint
 Exit code: 0 ok · 1 gate/lint/check non superato · 2 configurazione, input o uso errato.
 `maat verify --phase F1 --format json --out report.json` produce il report JSON. I test coprono un criterio se l'ID compare nel nome del testcase o nella property `maat.covers` del JUnit XML.
 
+Se i test citano gli ID senza trattino (`CL16_…` per `CL-16`), non serve rinominarli: in `maat.config.yml` aggiungi sotto `tests` la riga `id_forms: ['{prefix}{rest}']`. Se ci sono test con ID senza trattino che non coprono nulla, `verify` lo segnala con una nota.
+
 Il frammento da incollare nell'`AGENTS.md` dei progetti è in [`templates/AGENTS.md`](templates/AGENTS.md).
 
 ## Usarlo su un progetto esistente, con un coding agent

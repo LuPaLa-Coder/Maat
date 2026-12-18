@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { DEFAULT_CONFIG_FILE, initConfig } from "./config.js";
 import { MaatError } from "./errors.js";
+import { buildAliasMatcher } from "./ids.js";
+import { isCriterion } from "./spec/model.js";
 import { parseJunit, type TestResult } from "./junit.js";
 import { formatFinding, lint, lintExitCode } from "./lint.js";
 import { buildManifest, checkManifest, readManifest, writeManifest, MANIFEST_FILE } from "./manifest.js";
@@ -40,7 +42,11 @@ async function loadResults(project: Project): Promise<TestResult[]> {
   }
   const files = await expandGlobs(config.root, config.junit);
   const criterionPrefixes = config.prefixes.filter((p) => p.role === "criterion").map((p) => p.name);
-  return files.flatMap((f) => parseJunit(readText(config.root, f), f, criterionPrefixes));
+  const aliases = buildAliasMatcher(
+    project.spec.definitions.filter(isCriterion).map((d) => d.id),
+    config.testIdForms,
+  );
+  return files.flatMap((f) => parseJunit(readText(config.root, f), f, criterionPrefixes, aliases));
 }
 
 export async function run(argv: readonly string[], io: Io): Promise<number> {

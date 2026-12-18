@@ -1,6 +1,6 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { MaatError } from "./errors.js";
-import { buildIdMatcher } from "./ids.js";
+import { buildIdMatcher, type AliasMatcher } from "./ids.js";
 
 export type TestStatus = "passed" | "failed" | "skipped";
 
@@ -37,7 +37,12 @@ function present(v: unknown): boolean {
   return Array.isArray(v) ? v.length > 0 : v !== undefined;
 }
 
-export function parseJunit(xml: string, label: string, criterionPrefixes: readonly string[]): TestResult[] {
+export function parseJunit(
+  xml: string,
+  label: string,
+  criterionPrefixes: readonly string[],
+  aliases?: AliasMatcher,
+): TestResult[] {
   const text = xml.replace(/^\uFEFF/, "");
   const valid = XMLValidator.validate(text);
   if (valid !== true) {
@@ -68,6 +73,7 @@ export function parseJunit(xml: string, label: string, criterionPrefixes: readon
       const status: TestStatus =
         present(tc["failure"]) || present(tc["error"]) ? "failed" : present(tc["skipped"]) ? "skipped" : "passed";
       const covers = new Set(matcher.find(name).map((t) => t.id));
+      for (const id of aliases?.find(name) ?? []) covers.add(id);
       for (const props of nodes(tc["properties"])) {
         for (const p of nodes(props["property"])) {
           if (attr(p, "name") !== "maat.covers") continue;

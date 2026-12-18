@@ -20,6 +20,8 @@ export interface Config {
   specs: string[];
   junit: string[];
   testSources: string[];
+  /** Forme alternative con cui i test citano gli ID, es. `{prefix}{rest}` per CL16. */
+  testIdForms: string[];
   prefixes: PrefixDef[];
   undeterminedMarkers: string[];
   /** Assente: si ricava dal front-matter della prima spec. */
@@ -80,10 +82,15 @@ export function parseConfig(text: string, file: string): Config {
   }
 
   let testSources: string[] = [];
+  let testIdForms: string[] = [];
   if (raw["tests"] !== undefined) {
     if (!isObj(raw["tests"])) fail("tests", "deve essere una mappa");
-    checkKeys(raw["tests"], ["sources"], "tests");
+    checkKeys(raw["tests"], ["sources", "id_forms"], "tests");
     testSources = stringList(raw["tests"]["sources"], "tests.sources", false);
+    testIdForms = stringList(raw["tests"]["id_forms"], "tests.id_forms", false);
+    for (const f of testIdForms) {
+      if (!f.includes("{prefix}") || !f.includes("{rest}")) fail("tests.id_forms", `"${f}" deve contenere {prefix} e {rest}`);
+    }
   }
 
   const rawPrefixes = raw["prefixes"];
@@ -141,6 +148,7 @@ export function parseConfig(text: string, file: string): Config {
     specs,
     junit,
     testSources,
+    testIdForms,
     prefixes,
     undeterminedMarkers: markers,
     phases,
@@ -181,6 +189,8 @@ results:
 tests:
   sources:
     - test/**/*
+  # Forme alternative degli ID nei nomi dei test: {prefix}{rest} riconosce CL16 per CL-16.
+  # id_forms: ['{prefix}{rest}']
 
 # Ordine delle fasi. Se omesso vale il front-matter \`phases\` della prima spec.
 phases: [F1]

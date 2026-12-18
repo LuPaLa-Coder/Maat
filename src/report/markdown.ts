@@ -11,6 +11,7 @@ export function renderMarkdown(report: VerifyReport): string {
     `Nel perimetro: ${s.SUPERATO} superati, ${s.FALLITO} falliti, ${s.NON_ESEGUITO} non eseguiti, ${s.NON_APPLICABILE} non applicabili.`,
     "",
   );
+  for (const h of report.hints) lines.push(`Nota: ${h}`, "");
   lines.push("| ID | Fase | Perimetro | Stato | Motivo |", "|----|------|-----------|-------|--------|");
   for (const c of report.criteria) {
     lines.push(
