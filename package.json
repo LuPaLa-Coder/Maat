@@ -13,6 +13,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
     "pretest": "npm run build",
     "test": "vitest run",
     "selfcheck": "npm run build && vitest run && node dist/cli.js lint && node dist/cli.js verify --phase F1"
@@ -26,5 +27,10 @@
     "@types/node": "22.20.8",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
-  }
+  },
+  "files": [
+    "dist",
+    "templates",
+    "LICENSE"
+  ]
 }

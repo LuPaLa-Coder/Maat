@@ -60,13 +60,13 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       },
     });
     const command = positionals[0];
-    if (values.help || command === undefined) {
-      (values.help ? io.stdout : io.stderr)(USAGE);
-      return values.help ? 0 : 2;
-    }
     if (values.version) {
       io.stdout("0.1.0\n");
       return 0;
+    }
+    if (values.help || command === undefined) {
+      (values.help ? io.stdout : io.stderr)(USAGE);
+      return values.help ? 0 : 2;
     }
     const configPath = resolve(io.cwd, values.config ?? DEFAULT_CONFIG_FILE);
 
