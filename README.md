@@ -27,6 +27,22 @@ Exit code: 0 ok · 1 gate/lint/check non superato · 2 configurazione, input o u
 
 Il frammento da incollare nell'`AGENTS.md` dei progetti è in [`templates/AGENTS.md`](templates/AGENTS.md).
 
+## Usarlo su un progetto esistente, con un coding agent
+
+Incolla questo testo nel coding agent (Claude Code, Copilot, OpenCode, altri) dentro il progetto da verificare:
+
+````
+Configura e lancia Maat (gate deterministico spec→test) su questo progetto. Maat si usa con `npx github:LuPaLa-Coder/Maat <comando>` (serve Node >= 22). Non fare commit e non modificare i test per farli passare.
+
+1. Trova la spec: il file .md con più definizioni di ID (es. `AC-XX-01 — Titolo` in intestazione, paragrafo o prima cella di tabella). Maat ignora gli ID tra backtick e nei blocchi di codice: se le definizioni sono tra backtick, dimmelo prima di procedere.
+2. Esegui `npx github:LuPaLa-Coder/Maat init`, poi adatta `maat.config.yml`: `specs` sul file trovato, `prefixes` con i prefissi realmente usati (AC = criterion, REQ = requirement, DEC = decision, OBJ = objective) e pattern regex che l'ID intero deve rispettare, `phases` dalle righe "Fase:" della spec (altrimenti [F1]), `tests.sources` sulle cartelle dei test, `results.junit` su dove i test scrivono l'XML.
+3. Fai produrre ai test un JUnit XML: per .NET aggiungi il pacchetto `JunitXml.TestLogger` ai progetti di test e lancia `dotnet test --logger "junit;LogFilePath=$PWD/TestResults/{assembly}.xml"`; per altri stack usa il reporter JUnit del framework. Un test copre un criterio se l'ID sta nel nome del testcase o nella property `maat.covers`.
+4. Lancia in ordine: `npx github:LuPaLa-Coder/Maat lint`, i test, `npx github:LuPaLa-Coder/Maat verify --phase <ultima fase>`, `npx github:LuPaLa-Coder/Maat manifest`.
+5. Riportami: config scritta, file modificati, output di lint (errori e warning), tabella di verify con gli stati, e quali criteri non hanno test. Non dichiarare il lavoro completato se un exit code è diverso da 0: elenca cosa manca.
+````
+
+Per la regola permanente (lint prima di implementare, verify prima di dichiarare finito) incolla [`templates/AGENTS.md`](templates/AGENTS.md) nell'`AGENTS.md` del progetto.
+
 Collaudo completo: `npm run selfcheck` (build, test, `maat lint`, `maat verify --phase F1`).
 
 Licenza: Apache-2.0 (vedi [`LICENSE`](LICENSE)).
