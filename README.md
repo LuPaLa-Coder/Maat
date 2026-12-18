@@ -1,50 +1,60 @@
 # Maat
 
-Gate deterministico per SDD + EDD: verifica che ogni criterio di accettazione di una spec sia coperto da test eseguiti e superati, o da un'evidenza manuale approvata da un umano. Funziona con qualunque coding agent e qualunque framework di test che produca JUnit XML.
+🇬🇧 English · 🇮🇹 [Italiano](README.it.md)
 
-Stato: fase F1 implementata (config, parsing, lint, JUnit, verify, manifest). Evidenze manuali (F2) e MCP (F3) non ancora. La spec è in [`spec/maat.spec.md`](spec/maat.spec.md), scritta nel formato che Maat verifica.
+A deterministic gate for SDD (spec-driven development) + EDD (eval-driven development): it checks that every acceptance criterion in a spec is covered by tests that ran and passed, or by manual evidence approved by a human. It works with any coding agent and any test framework that produces JUnit XML.
+
+## Language-independent
+
+Maat doesn't read your code: it reads the spec in Markdown and the results in JUnit XML. The project's language, the test framework and the coding agent don't matter. Tests only need to produce JUnit XML and cite the criterion IDs. Ready-made examples for TypeScript, .NET and Java are in [`templates/examples/`](templates/examples/).
+
+## Why the name
+
+Maat is the Egyptian goddess of truth and order. In the judgment of the dead, the deceased's heart was weighed against her feather: if it was heavier, the verdict was negative. Here the heart is the coding agent's "I'm done", and the feather is the evidence (tests that ran and passed, human approvals). No trust on someone's word: either the scale balances or the gate stays red.
+
+Status: phase F1 implemented (config, parsing, lint, JUnit, verify, manifest). Manual evidence (F2) and MCP (F3) are not there yet. The spec is in [`spec/maat.spec.md`](spec/maat.spec.md) (Italian only). CLI output is currently in Italian.
 
 ```
-maat init        # crea maat.config.yml
-maat lint        # controlli statici sugli ID della spec
-maat verify      # calcola gli stati dai risultati JUnit; exit 1 se il gate è rosso
-maat manifest    # genera o confronta maat.manifest.json
-maat attest ID   # propone un'evidenza manuale (F2, non ancora disponibile)
+maat init        # creates maat.config.yml
+maat lint        # static checks on the spec IDs
+maat verify      # computes statuses from JUnit results; exit 1 if the gate is red
+maat manifest    # generates or compares maat.manifest.json
+maat attest ID   # proposes manual evidence (F2, not available yet)
 ```
 
-## Installazione e uso
+## Install and use
 
-Richiede Node ≥ 22. Dal repository:
+Requires Node ≥ 22. From the repository:
 
 ```
 npm install
 npm run build
-node dist/cli.js lint        # oppure, con il bin collegato: npx maat lint
+node dist/cli.js lint        # or, with the bin linked: npx maat lint
 ```
 
-Exit code: 0 ok · 1 gate/lint/check non superato · 2 configurazione, input o uso errato.
-`maat verify --phase F1 --format json --out report.json` produce il report JSON. I test coprono un criterio se l'ID compare nel nome del testcase o nella property `maat.covers` del JUnit XML.
+Exit codes: 0 ok · 1 gate/lint/check failed · 2 wrong configuration, input or usage.
+`maat verify --phase F1 --format json --out report.json` writes the JSON report. A test covers a criterion if the ID appears in the testcase name or in the `maat.covers` property of the JUnit XML.
 
-Se i test citano gli ID senza trattino (`CL16_…` per `CL-16`), non serve rinominarli: in `maat.config.yml` aggiungi sotto `tests` la riga `id_forms: ['{prefix}{rest}']`. Se ci sono test con ID senza trattino che non coprono nulla, `verify` lo segnala con una nota.
+If your tests cite IDs without the hyphen (`CL16_…` for `CL-16`), there's no need to rename them: under `tests` in `maat.config.yml` add `id_forms: ['{prefix}{rest}']`. If some tests cite hyphenless IDs that cover nothing, `verify` reports it with a note.
 
-Il frammento da incollare nell'`AGENTS.md` dei progetti è in [`templates/AGENTS.md`](templates/AGENTS.md).
+The snippet to paste into a project's `AGENTS.md` is in [`templates/AGENTS.md`](templates/AGENTS.md) ([English version](templates/AGENTS.en.md)).
 
-## Usarlo su un progetto esistente, con un coding agent
+## Using it on an existing project, with a coding agent
 
-Incolla questo testo nel coding agent (Claude Code, Copilot, OpenCode, altri) dentro il progetto da verificare:
+Paste this text into the coding agent (Claude Code, Copilot, OpenCode, others) inside the project to verify:
 
 ````
-Configura e lancia Maat (gate deterministico spec→test) su questo progetto. Maat si usa con `npx github:LuPaLa-Coder/Maat <comando>` (serve Node >= 22). Non fare commit e non modificare i test per farli passare.
+Set up and run Maat (deterministic spec→test gate) on this project. Maat is used with `npx github:LuPaLa-Coder/Maat <command>` (Node >= 22 required). Don't commit and don't change tests to make them pass.
 
-1. Trova la spec: il file .md con più definizioni di ID (es. `AC-XX-01 — Titolo` in intestazione, paragrafo o prima cella di tabella). Maat ignora gli ID tra backtick e nei blocchi di codice: se le definizioni sono tra backtick, dimmelo prima di procedere.
-2. Esegui `npx github:LuPaLa-Coder/Maat init`, poi adatta `maat.config.yml`: `specs` sul file trovato, `prefixes` con i prefissi realmente usati (AC = criterion, REQ = requirement, DEC = decision, OBJ = objective) e pattern regex che l'ID intero deve rispettare, `phases` dalle righe "Fase:" della spec (altrimenti [F1]), `tests.sources` sulle cartelle dei test, `results.junit` su dove i test scrivono l'XML.
-3. Fai produrre ai test un JUnit XML: per .NET aggiungi il pacchetto `JunitXml.TestLogger` ai progetti di test e lancia `dotnet test --logger "junit;LogFilePath=$PWD/TestResults/{assembly}.xml"`; per altri stack usa il reporter JUnit del framework. Un test copre un criterio se l'ID sta nel nome del testcase o nella property `maat.covers`.
-4. Lancia in ordine: `npx github:LuPaLa-Coder/Maat lint`, i test, `npx github:LuPaLa-Coder/Maat verify --phase <ultima fase>`, `npx github:LuPaLa-Coder/Maat manifest`.
-5. Riportami: config scritta, file modificati, output di lint (errori e warning), tabella di verify con gli stati, e quali criteri non hanno test. Non dichiarare il lavoro completato se un exit code è diverso da 0: elenca cosa manca.
+1. Find the spec: the .md file with the most ID definitions (e.g. `AC-XX-01 — Title` in a heading, paragraph or first table cell). Maat ignores IDs in backticks and in code blocks: if the definitions are in backticks, tell me before going on.
+2. Run `npx github:LuPaLa-Coder/Maat init`, then adapt `maat.config.yml`: `specs` on the file found, `prefixes` with the prefixes actually used (AC = criterion, REQ = requirement, DEC = decision, OBJ = objective) and a regex pattern the whole ID must match, `phases` from the "Fase:" lines of the spec (otherwise [F1]), `tests.sources` on the test folders, `results.junit` on where tests write the XML.
+3. Make the tests produce a JUnit XML: for .NET add the `JunitXml.TestLogger` package to the test projects and run `dotnet test --logger "junit;LogFilePath=$PWD/TestResults/{assembly}.xml"`; for other stacks use the framework's JUnit reporter. A test covers a criterion if the ID is in the testcase name or in the `maat.covers` property.
+4. Run in order: `npx github:LuPaLa-Coder/Maat lint`, the tests, `npx github:LuPaLa-Coder/Maat verify --phase <last phase>`, `npx github:LuPaLa-Coder/Maat manifest`.
+5. Report back: the config written, files changed, lint output (errors and warnings), the verify table with statuses, and which criteria have no tests. Don't declare the work complete if any exit code is not 0: list what is missing.
 ````
 
-Per la regola permanente (lint prima di implementare, verify prima di dichiarare finito) incolla [`templates/AGENTS.md`](templates/AGENTS.md) nell'`AGENTS.md` del progetto.
+For the standing rule (lint before implementing, verify before declaring done) paste [`templates/AGENTS.md`](templates/AGENTS.md) into the project's `AGENTS.md`.
 
-Collaudo completo: `npm run selfcheck` (build, test, `maat lint`, `maat verify --phase F1`).
+Full check: `npm run selfcheck` (build, tests, `maat lint`, `maat verify --phase F1`).
 
-Licenza: Apache-2.0 (vedi [`LICENSE`](LICENSE)).
+License: Apache-2.0 (see [`LICENSE`](LICENSE)).

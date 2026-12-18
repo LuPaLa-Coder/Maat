@@ -1,0 +1,13 @@
+version: 1
+specs: [spec/**/*.md]
+results:
+  junit: [target/surefire-reports/*.xml]
+tests:
+  sources: [src/test/**/*.java]
+  id_forms: ['{prefix}{rest}']   # i metodi Java non hanno il trattino: AC01_… copre AC-01
+phases: [F1]
+default_phase: F1
+prefixes:
+  OBJ: { role: objective,   pattern: '^OBJ-\d{2}$' }
+  REQ: { role: requirement, pattern: '^REQ-\d{2}$' }
+  AC:  { role: criterion,   pattern: '^AC-\d{2}$' }

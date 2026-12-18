@@ -1,0 +1,12 @@
+version: 1
+specs: [spec/**/*.md]
+results:
+  junit: [test-results/**/*.xml]
+tests:
+  sources: [test/**/*.test.ts]
+phases: [F1]
+default_phase: F1
+prefixes:
+  OBJ: { role: objective,   pattern: '^OBJ-\d{2}$' }
+  REQ: { role: requirement, pattern: '^REQ-\d{2}$' }
+  AC:  { role: criterion,   pattern: '^AC-\d{2}$' }

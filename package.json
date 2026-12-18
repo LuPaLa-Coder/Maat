@@ -1,7 +1,7 @@
 {
   "name": "maat",
   "version": "0.1.0",
-  "description": "Gate deterministico per SDD + EDD",
+  "description": "Gate deterministico per SDD (spec-driven) + EDD (eval-driven)",
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
