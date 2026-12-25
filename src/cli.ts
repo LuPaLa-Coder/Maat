@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { DEFAULT_CONFIG_FILE, initConfig } from "./config.js";
 import { MaatError } from "./errors.js";
+import { attest, loadEvidence } from "./evidence.js";
 import { buildAliasMatcher } from "./ids.js";
 import { isCriterion } from "./spec/model.js";
 import { parseJunit, type TestResult } from "./junit.js";
@@ -27,9 +28,11 @@ Comandi:
   init [--force]                       crea maat.config.yml
   lint                                 controlli statici sugli ID della spec
   verify [--phase F] [--format md|json] [--out file]
-                                       calcola gli stati dai risultati JUnit
+                                       calcola gli stati dai risultati JUnit e dalle evidenze
   manifest [--check]                   genera o confronta maat.manifest.json
-  attest ID                            evidenza manuale (non disponibile in F1)
+  attest ID [--build --configuration --dataset --at --expected --actual testo]
+            [--log rif]... [--scope glob]...
+                                       propone un'evidenza manuale legata a HEAD
 
 Opzioni globali: --config <file>, --help, --version
 Exit code: 0 ok, 1 gate/lint/check non superato, 2 configurazione, input o uso errato.
@@ -61,6 +64,14 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         format: { type: "string" },
         out: { type: "string" },
         check: { type: "boolean" },
+        build: { type: "string" },
+        configuration: { type: "string" },
+        dataset: { type: "string" },
+        at: { type: "string" },
+        expected: { type: "string" },
+        actual: { type: "string" },
+        log: { type: "string", multiple: true },
+        scope: { type: "string", multiple: true },
         help: { type: "boolean", short: "h" },
         version: { type: "boolean" },
       },
@@ -95,7 +106,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         if (format !== "md" && format !== "json") throw new MaatError(`--format ${format}: ammessi md, json`, 2);
         const project = await loadProject(configPath);
         const results = await loadResults(project);
-        const report = verify(project.spec, results, project.phases, values.phase);
+        const report = verify(project.spec, results, project.phases, values.phase, loadEvidence(project.config, project.spec), project.config.approval.mode);
         const text = format === "json" ? renderJson(report) : renderMarkdown(report);
         if (values.out) writeFileSync(resolve(io.cwd, values.out), text, "utf8");
         else io.stdout(text);
@@ -114,8 +125,23 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         io.stdout(`scritto ${join(MANIFEST_FILE)}\n`);
         return 0;
       }
-      case "attest":
-        throw new MaatError("attest: non disponibile in F1 (evidenze manuali, fase F2)", 2);
+      case "attest": {
+        const id = positionals[1];
+        if (id === undefined) throw new MaatError("attest: manca l'ID del criterio", 2);
+        const project = await loadProject(configPath);
+        const { build, configuration, dataset, at, expected, actual, log = [], scope = [] } = values;
+        const made = attest(project.config, project.spec, id, {
+          ...Object.fromEntries(
+            Object.entries({ build, configuration, dataset, performed_at: at, expected, actual }).filter(([, v]) => v !== undefined),
+          ),
+          logs: log,
+          scope,
+        });
+        io.stdout(`creata ${made.file} (stato: proposta)\n`);
+        if (made.missing.length > 0) io.stdout(`da compilare: ${made.missing.join(", ")}\n`);
+        if (made.dirty) io.stderr("maat: attenzione: ci sono modifiche non committate, l'evidenza attesta solo HEAD\n");
+        return 0;
+      }
       default:
         throw new MaatError(`comando sconosciuto: ${command}\n\n${USAGE}`, 2);
     }

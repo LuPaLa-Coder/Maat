@@ -1,6 +1,6 @@
 import { stateLabel, type VerifyReport } from "../verify.js";
 
-const cell = (s: string): string => s.replace(/\|/g, "\\|");
+const cell = (s: string): string => s.replace(/\s*[\r\n]+\s*/g, " ").replace(/\|/g, "\\|");
 
 export function renderMarkdown(report: VerifyReport): string {
   const lines: string[] = [];
@@ -17,6 +17,10 @@ export function renderMarkdown(report: VerifyReport): string {
     lines.push(
       `| ${c.id} | ${c.phase} | ${c.inScope ? "dentro" : "fuori"} | ${stateLabel(c)} | ${cell(c.reason)} |`,
     );
+  }
+  if (report.evidence.length > 0) {
+    lines.push("", "## Evidenze manuali", "", "| ID | File | Stato | Motivo |", "|----|------|-------|--------|");
+    for (const e of report.evidence) lines.push(`| ${cell(e.criterion)} | ${cell(e.file)} | ${e.state} | ${cell(e.reason)} |`);
   }
   return `${lines.join("\n")}\n`;
 }

@@ -16,7 +16,7 @@
     "prepare": "npm run build",
     "pretest": "npm run build",
     "test": "vitest run",
-    "selfcheck": "npm run build && vitest run && node dist/cli.js lint && node dist/cli.js verify --phase F1"
+    "selfcheck": "npm run build && vitest run && node dist/cli.js lint && node dist/cli.js verify --phase F2 && node dist/cli.js manifest --check"
   },
   "dependencies": {
     "fast-xml-parser": "5.12.1",

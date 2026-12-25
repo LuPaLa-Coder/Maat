@@ -19,7 +19,7 @@ function configError(text: string): string {
 }
 
 describe("config", () => {
-  it("REQ-01 accetta una configurazione valida", () => {
+  it("AC-13 REQ-01 accetta una configurazione valida", () => {
     const c = parseConfig(BASE_CONFIG, "x");
     expect(c.prefixes.map((p) => p.name)).toEqual(["AC", "DEC", "OBJ", "REQ"]);
     expect(c.undeterminedMarkers).toEqual(["DA_DETERMINARE", "TBD"]);
@@ -49,7 +49,13 @@ describe("config", () => {
     expect(r.code).toBe(2);
   });
 
-  it("REQ-02 init crea il file e non lo sovrascrive senza --force", async () => {
+  it("AC-13 REQ-01 --config legge il percorso indicato", async () => {
+    const dir = makeProject({ "maat.config.yml": "version: 9\n", "altra.yml": BASE_CONFIG, "spec.md": "" });
+    expect((await maat(["lint"], dir)).code).toBe(2);
+    expect((await maat(["lint", "--config", "altra.yml"], dir)).code).toBe(0);
+  });
+
+  it("AC-13 REQ-02 init crea il file e non lo sovrascrive senza --force", async () => {
     const dir = makeProject({});
     const target = join(dir, "nuova.yml");
     expect((await maat(["init", "--config", "nuova.yml"], dir)).code).toBe(0);
@@ -59,7 +65,7 @@ describe("config", () => {
     expect((await maat(["init", "--config", "nuova.yml", "--force"], dir)).code).toBe(0);
   });
 
-  it("REQ-02 il template di init è una configurazione valida", async () => {
+  it("AC-13 REQ-02 il template di init è una configurazione valida", async () => {
     const dir = makeProject({});
     await maat(["init", "--config", "t.yml"], dir);
     expect(() => loadConfig(join(dir, "t.yml"))).not.toThrow();

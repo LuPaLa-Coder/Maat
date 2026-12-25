@@ -12,14 +12,14 @@ Maat doesn't read your code: it reads the spec in Markdown and the results in JU
 
 Maat is the Egyptian goddess of truth and order. In the judgment of the dead, the deceased's heart was weighed against her feather: if it was heavier, the verdict was negative. Here the heart is the coding agent's "I'm done", and the feather is the evidence (tests that ran and passed, human approvals). No trust on someone's word: either the scale balances or the gate stays red.
 
-Status: phase F1 implemented (config, parsing, lint, JUnit, verify, manifest). Manual evidence (F2) and MCP (F3) are not there yet. The spec is in [`spec/maat.spec.md`](spec/maat.spec.md) (Italian only). CLI output is currently in Italian.
+Status: phases F1 (config, parsing, lint, JUnit, verify, manifest) and F2 (manual evidence) implemented. Agent skill and MCP server (F3) are not there yet. The spec is in [`spec/maat.spec.md`](spec/maat.spec.md) (Italian only). CLI output is currently in Italian.
 
 ```
 maat init        # creates maat.config.yml
 maat lint        # static checks on the spec IDs
-maat verify      # computes statuses from JUnit results; exit 1 if the gate is red
+maat verify      # computes statuses from JUnit results and evidence; exit 1 if the gate is red
 maat manifest    # generates or compares maat.manifest.json
-maat attest ID   # proposes manual evidence (F2, not available yet)
+maat attest ID   # proposes manual evidence tied to HEAD
 ```
 
 ## Install and use
@@ -39,6 +39,26 @@ If your tests cite IDs without the hyphen (`CL16_…` for `CL-16`), there's no n
 
 The snippet to paste into a project's `AGENTS.md` is in [`templates/AGENTS.md`](templates/AGENTS.md) ([English version](templates/AGENTS.en.md)).
 
+## Manual evidence
+
+For criteria no test can cover. Anyone, agents included, can propose it:
+
+```
+maat attest AC-07 --build 1.4.0 --configuration staging --dataset demo \
+  --at 2026-01-15T10:30:00Z --expected "200" --actual "200" \
+  --log logs/run.txt --scope 'deploy/**'
+```
+
+The file is created in `.maat/evidence/` with `status: proposta` (proposed). To approve it, a human reviews it, sets `status: approvata` (approved) and commits it with their own signature (`git commit -S`). The key fingerprint goes in `approval.approvers`; for SSH, `ssh-keygen -lf key.pub` prints it.
+
+Evidence expires when a file matching the `scope` globs changes (git pathspec glob syntax, no braces); without `scope` it expires on any file change. The report lists every piece of evidence with its state and reason.
+
+Good to know:
+- the agent must not be able to use the approver's key: protect it with a passphrase or a hardware key;
+- whoever can edit `maat.config.yml` can add themselves as an approver: protect that file with code review;
+- CI needs the full history (`fetch-depth: 0`) and, for GPG signatures, the public key imported; squash and rebase rewrite commits and invalidate evidence;
+- `approval.mode: author` only checks the author's email, which an agent can use: the report says so.
+
 ## Using it on an existing project, with a coding agent
 
 Paste this text into the coding agent (Claude Code, Copilot, OpenCode, others) inside the project to verify:
@@ -55,6 +75,6 @@ Set up and run Maat (deterministic spec→test gate) on this project. Maat is us
 
 For the standing rule (lint before implementing, verify before declaring done) paste [`templates/AGENTS.md`](templates/AGENTS.md) into the project's `AGENTS.md`.
 
-Full check: `npm run selfcheck` (build, tests, `maat lint`, `maat verify --phase F1`).
+Full check: `npm run selfcheck` (build, tests, `maat lint`, `maat verify --phase F2`, `maat manifest --check`).
 
 License: Apache-2.0 (see [`LICENSE`](LICENSE)).

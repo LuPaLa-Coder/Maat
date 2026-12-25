@@ -1,4 +1,5 @@
 import { MaatError } from "./errors.js";
+import type { EvidenceReport } from "./evidence.js";
 import { escapeForRegex } from "./ids.js";
 import type { TestResult, TestStatus } from "./junit.js";
 import { isCriterion, isDecision, type Criterion, type SpecModel } from "./spec/model.js";
@@ -20,6 +21,7 @@ export interface VerifyReport {
   phase: string | null;
   gate: "pass" | "fail";
   criteria: CriterionReport[];
+  evidence: EvidenceReport[];
   /** Conteggio dei soli criteri nel perimetro. */
   summary: Record<CriterionState, number>;
   /** Note diagnostiche deterministiche. */
@@ -41,6 +43,8 @@ export function verify(
   results: readonly TestResult[],
   phases: readonly string[],
   phase: string | undefined,
+  evidence: readonly EvidenceReport[] = [],
+  approvalMode: "signed" | "author" = "signed",
 ): VerifyReport {
   if (phase !== undefined && !phases.includes(phase)) {
     throw new MaatError(`--phase ${phase}: fase sconosciuta (fasi: ${phases.join(", ")})`, 2);
@@ -86,6 +90,8 @@ export function verify(
     let state: CriterionState;
     let origin: CriterionReport["origin"] = null;
     let reason: string;
+    const attested = evidence.filter((e) => e.criterion === c.id);
+    const valid = attested.find((e) => e.state === "VALIDA");
     const excluder = decisions.find((d) =>
       d.excludes.some((e) => e.ids.includes(c.id) && (e.phases.length === 0 || e.phases.includes(verified))),
     );
@@ -102,9 +108,14 @@ export function verify(
       state = "SUPERATO";
       origin = "auto";
       reason = plural(passed, "test superato", "test superati");
+    } else if (valid) {
+      state = "SUPERATO";
+      origin = "manuale";
+      reason = `evidenza ${valid.reason}`;
     } else {
       state = "NON_ESEGUITO";
       reason = tests.length > 0 ? "test solo saltati" : "nessun test lo copre";
+      if (attested.length > 0) reason += "; nessuna evidenza manuale valida";
     }
 
     if (inScope) {
@@ -115,6 +126,9 @@ export function verify(
   });
 
   const hints: string[] = [];
+  if (approvalMode === "author" && evidence.length > 0) {
+    hints.push("approvazione in modalità author: l'email dell'autore non distingue un umano da un agente (usa approval.mode: signed)");
+  }
   const prefixes = [...new Set(criteria.map((c) => c.prefix))];
   if (prefixes.length > 0) {
     const dashless = new RegExp(`(?<![A-Za-z0-9])(?:${prefixes.map(escapeForRegex).join("|")})\\d+(?![A-Za-z0-9])`);
@@ -129,7 +143,7 @@ export function verify(
     }
   }
 
-  return { schemaVersion: 1, phase: phase ?? null, gate, criteria: reports, summary, hints };
+  return { schemaVersion: 1, phase: phase ?? null, gate, criteria: reports, evidence: [...evidence], summary, hints };
 }
 
 export function verifyExitCode(report: VerifyReport): number {

@@ -55,14 +55,14 @@ describe("manifest", () => {
     expect((await maat(["manifest", "--check"], dir)).code).toBe(2);
   });
 
-  it("REQ-19 maat.exceptions.yml con chiavi diverse: exit 2", async () => {
+  it("AC-15 REQ-19 maat.exceptions.yml con chiavi diverse: exit 2", async () => {
     const dir = makeProject({ "spec.md": SPEC, "results/r.xml": junit(), "maat.exceptions.yml": "altro: 1\n" });
     const r = await maat(["manifest"], dir);
     expect(r.code).toBe(2);
     expect(r.err).toContain("maat.exceptions.yml: altro: chiave sconosciuta");
   });
 
-  it("REQ-19 le exceptions finiscono nel manifest", async () => {
+  it("AC-15 REQ-19 le exceptions finiscono nel manifest", async () => {
     const dir = makeProject({
       "spec.md": SPEC,
       "results/r.xml": junit(),

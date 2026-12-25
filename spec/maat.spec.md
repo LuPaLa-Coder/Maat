@@ -47,7 +47,7 @@ Non obiettivi:
 | DEC-06 | L'evidenza manuale decade se il diff tocca i glob dichiarati; senza glob decade a ogni commit. | approvata |
 | DEC-07 | Implementazione in TypeScript, distribuzione `npx`. | approvata |
 | DEC-08 | Licenza Apache-2.0; repository locale, nessuna pubblicazione per ora. | approvata |
-| DEC-09 | Approvazione umana: modalità `author` (debole) e `signed` (commit firmato con chiave non accessibile all'agente). Default `signed`. | proposta |
+| DEC-09 | Approvazione umana: modalità `author` (debole) e `signed` (commit firmato con chiave non accessibile all'agente). Default `signed`. | approvata |
 | DEC-10 | Vulcan è il primo utilizzatore: Dispatch esegue `lint` prima di smistare, Anubis legge il report di `verify`. | proposta |
 
 Rischio legato a DEC-09: gli agenti committano con l'identità git dell'utente, quindi la modalità `author` non distingue l'umano dall'agente. È ammessa solo con avviso esplicito nel report.
@@ -117,11 +117,13 @@ REQ-19 — `maat.exceptions.yml` ammette solo: ID non presenti nel testo (senza 
 REQ-20 — Un'evidenza in `.maat/evidence/<ID>-<commit>.yml` è valida se:
 - contiene build, configurazione, dataset, istante, risultato atteso, risultato ottenuto, riferimenti ai log, commit attestato, glob di ambito;
 - è approvata secondo la modalità di DEC-09;
-- nessun file modificato tra commit attestato e commit verificato ricade nei glob dichiarati (senza glob: nessun file modificato).
+- nessun file modificato tra commit attestato e commit verificato ricade nei glob dichiarati (senza glob: nessun file modificato). I file in `.maat/evidence/` non contano: altrimenti il commit di approvazione farebbe scadere l'evidenza che approva.
+
+L'approvazione è il passaggio a `status: approvata` nell'ultimo commit che tocca il file. In modalità `signed` quel commit deve avere una firma valida e il fingerprint della chiave deve essere fra gli approvatori; un'email non basta. Vale il contenuto committato, non la copia di lavoro. Il commit attestato deve appartenere alla storia del commit verificato e il clone deve essere completo.
 
 REQ-21 — `maat attest <ID>` crea un'evidenza in stato `proposta`; non può produrre un'evidenza approvata.
 
-REQ-22 — Il report indica per ogni evidenza scaduta il primo file che l'ha invalidata.
+REQ-22 — Il report indica per ogni evidenza scaduta il primo file (in ordine alfabetico) che l'ha invalidata.
 
 ### 4.8 Integrazione con gli agenti
 
@@ -185,6 +187,24 @@ Given: un criterio `CL-16` e un test chiamato `CL16_rifiuta_input`.
 When: si esegue `verify` senza e poi con `id_forms: ['{prefix}{rest}']`.
 Then: senza, il criterio è `NON_ESEGUITO` e il report contiene una nota sull'ID senza trattino; con, è `SUPERATO (auto)`.
 
+AC-13 — Configurazione e init
+Riferimenti: REQ-01, REQ-02. Fase: F1.
+Given: una cartella senza configurazione.
+When: si esegue `maat init` due volte, poi con `--force`; si esegue `lint` con `--config` verso un altro percorso.
+Then: exit code 0, 2, 0; il file creato è una configurazione valida; `--config` legge il percorso indicato.
+
+AC-14 — Estrazione dei dati del criterio
+Riferimenti: REQ-06. Fase: F1.
+Given: criteri con e senza riga `Fase:`, con riferimenti e con un marcatore di soglia, nel testo e nel codice inline.
+When: Maat legge la spec.
+Then: fase, riferimenti e soglia indeterminata sono corretti; vale la fase di default dove manca; il marcatore nel codice inline è ignorato.
+
+AC-15 — Eccezioni dichiarate a mano
+Riferimenti: REQ-19. Fase: F1.
+Given: un `maat.exceptions.yml` con ID, verifiche manuali e responsabili, e uno con una chiave non ammessa.
+When: si esegue `maat manifest` su ciascuno.
+Then: il primo finisce nel manifest; il secondo produce exit code 2 con la chiave indicata.
+
 AC-09 — Evidenza manuale e scadenza
 Riferimenti: REQ-20, REQ-22, DEC-06. Fase: F2.
 Given: un'evidenza approvata con glob `deploy/**`.
@@ -203,6 +223,12 @@ Given: frammento `AGENTS.md` e skill installati in Claude Code, OpenCode e Copil
 When: si chiede all'agente di implementare un requisito con un test volutamente rosso.
 Then: l'agente esegue `verify` e non dichiara il lavoro completato.
 Evidenza: manuale, una trascrizione per agente.
+
+AC-16 — Server MCP in sola lettura
+Riferimenti: REQ-24. Fase: F3.
+Given: un progetto con spec, risultati JUnit ed evidenze.
+When: un client MCP chiama `lint`, `verify` e `status <ID>`.
+Then: gli esiti coincidono con quelli della CLI e nessun file del progetto è modificato.
 
 ## 6. Fasi
 

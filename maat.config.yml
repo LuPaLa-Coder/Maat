@@ -26,4 +26,4 @@ default_phase: F1
 
 approval:
   mode: signed        # signed | author (vedi DEC-09)
-  approvers: []       # email o fingerprint delle chiavi
+  approvers: []       # signed: fingerprint delle chiavi (SHA256:… o GPG); author: email

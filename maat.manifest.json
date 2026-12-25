@@ -36,19 +36,47 @@
     "AC-08": [
       "test/selfcheck.test.ts::collaudo su sé stessa > AC-08 maat lint sul repository stesso esce con 0"
     ],
-    "AC-09": [],
-    "AC-10": [],
+    "AC-09": [
+      "test/evidence.test.ts::scadenza delle evidenze > AC-09 fuori dai glob resta valida, dentro i glob scade indicando il file",
+      "test/evidence.test.ts::scadenza delle evidenze > AC-09 progetto in una sottocartella: glob relativi alla configurazione",
+      "test/evidence.test.ts::scadenza delle evidenze > AC-09 senza glob scade a ogni file modificato, non per il commit dell'evidenza"
+    ],
+    "AC-10": [
+      "test/evidence.test.ts::approvazione delle evidenze > AC-10 evidenza modificata dopo l'approvazione: non approvata",
+      "test/evidence.test.ts::approvazione delle evidenze > AC-10 evidenza non committata: non approvata",
+      "test/evidence.test.ts::approvazione delle evidenze > AC-10 firma di una chiave non fra gli approvatori: non approvata",
+      "test/evidence.test.ts::approvazione delle evidenze > AC-10 la configurazione git locale non rende valida una firma",
+      "test/evidence.test.ts::approvazione delle evidenze > AC-10 proposta e committata senza firma: non approvata",
+      "test/evidence.test.ts::approvazione delle evidenze > AC-10 stato approvata ma commit non firmato: non approvata",
+      "test/evidence.test.ts::approvazione delle evidenze > AC-10 vale il contenuto committato, non quello della copia di lavoro",
+      "test/evidence.test.ts::maat attest > AC-10 REQ-21 crea un'evidenza proposta legata a HEAD",
+      "test/evidence.test.ts::maat attest > AC-10 REQ-21 non accetta uno stato dalla riga di comando"
+    ],
     "AC-11": [],
     "AC-12": [
       "test/idforms.test.ts::convenzioni di nome dei test > AC-12 con id_forms: SUPERATO (auto) solo per il confine esatto dell'ID",
       "test/idforms.test.ts::convenzioni di nome dei test > AC-12 senza id_forms: NON_ESEGUITO e nota sull'ID senza trattino"
-    ]
+    ],
+    "AC-13": [
+      "test/config.test.ts::config > AC-13 REQ-01 --config legge il percorso indicato",
+      "test/config.test.ts::config > AC-13 REQ-01 accetta una configurazione valida",
+      "test/config.test.ts::config > AC-13 REQ-02 il template di init è una configurazione valida",
+      "test/config.test.ts::config > AC-13 REQ-02 init crea il file e non lo sovrascrive senza --force"
+    ],
+    "AC-14": [
+      "test/parser.test.ts::parser > AC-14 REQ-06 criterio: fase, riferimenti e marcatore"
+    ],
+    "AC-15": [
+      "test/manifest.test.ts::manifest > AC-15 REQ-19 le exceptions finiscono nel manifest",
+      "test/manifest.test.ts::manifest > AC-15 REQ-19 maat.exceptions.yml con chiavi diverse: exit 2"
+    ],
+    "AC-16": []
   },
   "definitions": [
     {
       "file": "spec/maat.spec.md",
       "id": "AC-01",
-      "line": 134,
+      "line": 136,
       "phase": "F1",
       "refs": [
         "OBJ-01",
@@ -60,7 +88,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-02",
-      "line": 140,
+      "line": 142,
       "phase": "F1",
       "refs": [
         "REQ-04",
@@ -73,7 +101,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-03",
-      "line": 146,
+      "line": 148,
       "phase": "F1",
       "refs": [
         "REQ-07"
@@ -83,7 +111,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-04",
-      "line": 152,
+      "line": 154,
       "phase": "F1",
       "refs": [
         "REQ-10",
@@ -95,7 +123,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-05",
-      "line": 158,
+      "line": 160,
       "phase": "F1",
       "refs": [
         "REQ-03",
@@ -109,7 +137,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-06",
-      "line": 164,
+      "line": 166,
       "phase": "F1",
       "refs": [
         "OBJ-03",
@@ -120,7 +148,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-07",
-      "line": 170,
+      "line": 172,
       "phase": "F1",
       "refs": [
         "REQ-17",
@@ -131,7 +159,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-08",
-      "line": 176,
+      "line": 178,
       "phase": "F1",
       "refs": [
         "OBJ-02"
@@ -141,7 +169,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-09",
-      "line": 188,
+      "line": 208,
       "phase": "F2",
       "refs": [
         "DEC-06",
@@ -153,7 +181,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-10",
-      "line": 194,
+      "line": 214,
       "phase": "F2",
       "refs": [
         "DEC-05",
@@ -165,7 +193,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-11",
-      "line": 200,
+      "line": 220,
       "phase": "F3",
       "refs": [
         "OBJ-03",
@@ -176,11 +204,52 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-12",
-      "line": 182,
+      "line": 184,
       "phase": "F1",
       "refs": [
         "REQ-11",
         "REQ-25"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-13",
+      "line": 190,
+      "phase": "F1",
+      "refs": [
+        "REQ-01",
+        "REQ-02"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-14",
+      "line": 196,
+      "phase": "F1",
+      "refs": [
+        "REQ-06"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-15",
+      "line": 202,
+      "phase": "F1",
+      "refs": [
+        "REQ-19"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-16",
+      "line": 227,
+      "phase": "F3",
+      "refs": [
+        "REQ-24"
       ],
       "role": "criterion"
     },
@@ -422,28 +491,28 @@
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-21",
-      "line": 122,
-      "refs": [],
-      "role": "requirement"
-    },
-    {
-      "file": "spec/maat.spec.md",
-      "id": "REQ-22",
       "line": 124,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
+      "id": "REQ-22",
+      "line": 126,
+      "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
       "id": "REQ-23",
-      "line": 128,
+      "line": 130,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-24",
-      "line": 130,
+      "line": 132,
       "refs": [],
       "role": "requirement"
     },

@@ -209,10 +209,10 @@ undetermined_markers: [DA_DETERMINARE, TBD]
 # Fase dei criteri senza riga "Fase:".
 default_phase: F1
 
-# Approvazione delle evidenze manuali (F2).
+# Approvazione delle evidenze manuali (.maat/evidence).
 approval:
   mode: signed        # signed | author
-  approvers: []       # email o fingerprint delle chiavi
+  approvers: []       # signed: fingerprint delle chiavi (SHA256:… o GPG); author: email
 `;
 
 export function initConfig(path: string, force: boolean): void {

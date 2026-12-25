@@ -7,3 +7,4 @@ English version of [`AGENTS.md`](AGENTS.md) (the Italian one is the tested refer
 3. Never declare the work complete if `verify` exits with a code other than 0: report the criteria that did not pass.
 4. Don't edit `maat.manifest.json` by hand: regenerate it with `npx maat manifest`.
 5. Every test that covers a criterion cites the ID in its name (e.g. `AC-04 …`) or in the `maat.covers` property.
+6. For a criterion that cannot be automated, propose evidence with `npx maat attest <ID>` and stop there: never set it to `status: approvata`, never sign its commit and never edit `approval` in `maat.config.yml`. Only a human approves.

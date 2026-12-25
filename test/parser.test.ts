@@ -50,7 +50,7 @@ describe("parser", () => {
     expect(m.references[0]?.line).toBe(11);
   });
 
-  it("REQ-06 criterio: fase, riferimenti e marcatore", () => {
+  it("AC-14 REQ-06 criterio: fase, riferimenti e marcatore", () => {
     const m = parse(
       [
         "AC-01 — Uno",
