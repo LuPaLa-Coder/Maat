@@ -22,7 +22,7 @@ Questa specifica è scritta nel formato che Maat stesso verifica: è il primo ca
 Non obiettivi:
 - valutare il comportamento dell'agente (routing, guardrail): estensione F4;
 - generare spec, codice o test: compito di Seshat, Vulcan o dell'agente;
-- sostituire la code review: Anubis resta a valle;
+- sostituire la code review, che resta a valle (per il C# con Anubis, se installato);
 - imporre un formato di testo dei requisiti: EARS e Given/When/Then sono ammessi, non richiesti.
 
 ## 2. Concetti
@@ -48,7 +48,7 @@ Non obiettivi:
 | DEC-07 | Implementazione in TypeScript, distribuzione `npx`. | approvata |
 | DEC-08 | Licenza Apache-2.0; repository locale, nessuna pubblicazione per ora. | approvata |
 | DEC-09 | Approvazione umana: modalità `author` (debole) e `signed` (commit firmato con chiave non accessibile all'agente), alternative a quella predefinita (DEC-11). | approvata |
-| DEC-10 | Vulcan è il primo utilizzatore: Dispatch esegue `lint` prima di smistare, Anubis legge il report di `verify`. | proposta |
+| DEC-10 | Integrazione facoltativa con Vulcan e Anubis, che lavorano solo su C#: se sono installati e il progetto è C#, Dispatch esegue `lint` prima di smistare e Anubis legge il report di `verify`. Maat non dipende da loro e non ne segnala l'assenza. | approvata |
 | DEC-11 | Modalità di approvazione predefinita `review`: approva chi approva la PR verso il branch protetto. Nessuna chiave da gestire; la fiducia si sposta sulle policy del branch. | approvata |
 
 Rischio legato a DEC-11: Maat non vede le policy. Se si può scrivere sul branch senza PR approvata, l'approvazione non vale nulla: il report lo ricorda sempre.
@@ -133,6 +133,8 @@ REQ-22 — Il report indica per ogni evidenza scaduta il primo file (in ordine a
 ### 4.8 Integrazione con gli agenti
 
 REQ-23 — Il repository fornisce un frammento `AGENTS.md` e una skill che impongono all'agente: `lint` prima di implementare, `verify` prima di dichiarare completato, divieto di dichiarare completato con exit code diverso da 0.
+
+REQ-27 — (F3) La skill indica Vulcan e Anubis solo se sono installati e il progetto è C#. In ogni altro caso il flusso è completo senza di loro: `lint`, implementazione, test, `verify`, senza errori né avvisi sulla loro assenza.
 
 REQ-24 — (F3) Server MCP con strumenti in sola lettura: `lint`, `verify`, `status <ID>`.
 
@@ -241,11 +243,18 @@ Given: un progetto con spec, risultati JUnit ed evidenze.
 When: un client MCP chiama `lint`, `verify` e `status <ID>`.
 Then: gli esiti coincidono con quelli della CLI e nessun file del progetto è modificato.
 
+AC-18 — Vulcan e Anubis facoltativi
+Riferimenti: REQ-27, DEC-10, OBJ-03. Fase: F3.
+Given: un progetto C# con Vulcan e Anubis installati, un progetto C# senza, un progetto non C# con entrambi installati.
+When: l'agente segue la skill di Maat per implementare un requisito.
+Then: Vulcan e Anubis sono usati solo nel primo caso; negli altri due il flusso arriva a `verify` senza errori né avvisi sulla loro assenza.
+Evidenza: manuale, una trascrizione per caso.
+
 ## 6. Fasi
 
 | Fase | Contenuto |
 |------|-----------|
 | F1 | Configurazione, parsing, lint, lettura JUnit, verify, manifest, frammento AGENTS.md. |
 | F2 | Evidenze manuali, approvazione, scadenza per ambito. |
-| F3 | Skill per gli agenti, server MCP, integrazione Vulcan (DEC-10). |
+| F3 | Skill per gli agenti, server MCP, integrazione facoltativa con Vulcan e Anubis (DEC-10). |
 | F4 | Eval sul comportamento dell'agente (fuori dal nucleo, DEC-01). |
