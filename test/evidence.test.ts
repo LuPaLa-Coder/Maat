@@ -238,6 +238,7 @@ describe("approvazione delle evidenze", () => {
     const dir = repo(approval("signed", ["tizio@example.com"]));
     await approved(dir);
     await expectRejected(dir, "NON_APPROVATA", "approval.approvers");
+    await expectRejected(dir, "NON_APPROVATA", "mode: review");
   });
 
   it("REQ-20 modalità author: conta l'email dell'autore, con avviso nel report", async () => {
@@ -280,6 +281,99 @@ describe("approvazione delle evidenze", () => {
     const clone = mkdtempSync(join(tmpdir(), "maat-clone-"));
     git(clone, "clone", "-q", "--depth", "1", `file://${dir}`, ".");
     await expectRejected(clone, "NON_VALIDA", "clone parziale");
+  });
+});
+
+describe("approvazione con la PR (modalità review)", () => {
+  const REVIEW = `${BASE_CONFIG}approval: { mode: review, branch: main }\n`;
+
+  /** Clone di lavoro sul branch `lavoro`, con `main` pubblicato su origin. */
+  function reviewRepo(): string {
+    const dir = repo(REVIEW);
+    const origin = mkdtempSync(join(tmpdir(), "maat-origin-"));
+    git(origin, "init", "-q", "--bare");
+    git(dir, "branch", "-M", "main");
+    git(dir, "remote", "add", "origin", origin);
+    git(dir, "push", "-q", "-u", "origin", "main");
+    git(dir, "checkout", "-q", "-b", "lavoro");
+    return dir;
+  }
+
+  async function inReview(dir: string): Promise<{ code: number; report: Report }> {
+    const r = await maat(["verify", "--format", "json", "--in-review"], dir);
+    return { code: r.code, report: JSON.parse(r.out) as Report };
+  }
+
+  function merge(dir: string, ...how: string[]): void {
+    git(dir, "checkout", "-q", "main");
+    git(dir, "merge", "-q", ...how, "lavoro");
+    if (how.includes("--squash")) git(dir, "commit", "-q", "-m", "squash");
+    git(dir, "push", "-q", "origin", "main");
+  }
+
+  it("AC-17 prima della PR non approvata, nella PR in review, dopo il merge valida", async () => {
+    const dir = reviewRepo();
+    await maat([...ATTEST, "--scope", "deploy/**"], dir);
+    commit(dir, {});
+    await expectRejected(dir, "NON_APPROVATA", "origin/main");
+
+    const pr = await inReview(dir);
+    expect(pr.code).toBe(0);
+    expect(pr.report.evidence[0]?.state).toBe("IN_REVIEW");
+    expect(pr.report.criteria[0]).toMatchObject({ state: "SUPERATO", origin: "manuale" });
+    expect(pr.report.criteria[0]?.reason).toContain("in attesa");
+
+    merge(dir, "--no-ff", "-m", "pr");
+    const after = await report(dir);
+    expect(after.code).toBe(0);
+    expect(after.report.evidence[0]?.state).toBe("VALIDA");
+    expect(after.report.hints.join("\n")).toContain("origin/main");
+  });
+
+  it("AC-17 squash della PR: valida se il commit attestato era già su main", async () => {
+    const dir = reviewRepo();
+    await maat(ATTEST, dir);
+    commit(dir, {});
+    merge(dir, "--squash");
+    expect((await report(dir)).report.evidence[0]?.state).toBe("VALIDA");
+  });
+
+  it("AC-17 un'evidenza modificata dopo il merge torna non approvata", async () => {
+    const dir = reviewRepo();
+    await maat(ATTEST, dir);
+    commit(dir, {});
+    merge(dir, "--no-ff", "-m", "pr");
+    commit(dir, edited(dir, { actual: "altro" }));
+    await expectRejected(dir, "NON_APPROVATA", "origin/main");
+  });
+
+  it("REQ-26 un'evidenza scaduta resta scaduta anche con --in-review", async () => {
+    const dir = reviewRepo();
+    await maat([...ATTEST, "--scope", "deploy/**"], dir);
+    commit(dir, {});
+    commit(dir, { "deploy/app.yml": "v: 2\n" });
+    const r = await inReview(dir);
+    expect(r.code).toBe(1);
+    expect(r.report.evidence[0]?.state).toBe("SCADUTA");
+  });
+
+  it("REQ-26 non committata: non approvata nemmeno con --in-review", async () => {
+    const dir = reviewRepo();
+    await maat(ATTEST, dir);
+    const r = await inReview(dir);
+    expect(r.code).toBe(1);
+    expect(r.report.evidence[0]?.state).toBe("NON_APPROVATA");
+  });
+
+  it("REQ-26 branch assente su origin: non approvata, con il motivo", async () => {
+    const dir = repo(REVIEW);
+    await maat(ATTEST, dir);
+    commit(dir, {});
+    await expectRejected(dir, "NON_APPROVATA", "origin/main non trovato");
+  });
+
+  it("REQ-26 --in-review con un'altra modalità: exit 2", async () => {
+    expect((await maat(["verify", "--in-review"], repo(approval("signed", [])))).code).toBe(2);
   });
 });
 

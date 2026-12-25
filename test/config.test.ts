@@ -43,6 +43,28 @@ describe("config", () => {
     expect(configError(bad)).toBe("config: prefixes: serve almeno un prefisso con role: criterion");
   });
 
+  it.each([
+    ["{ mode: review, branch: main, approvers: [a@example.com] }", "approval.approvers"],
+    ["{ mode: signed, branch: main }", "approval.branch"],
+    ["{ mode: review, branch: '--x' }", "approval.branch"],
+  ])("REQ-26 approval %s: exit 2", (approval, key) => {
+    expect(configError(`${BASE_CONFIG}approval: ${approval}\n`)).toContain(key);
+  });
+
+  it.each([
+    ["", { mode: "review", branch: "main" }],
+    ["approval: { mode: review }\n", { mode: "review", branch: "main" }],
+    ["approval: { branch: master }\n", { mode: "review", branch: "master" }],
+    ["approval: { mode: signed, approvers: [] }\n", { mode: "signed", approvers: [] }],
+    ["approval: { approvers: ['SHA256:x'] }\n", { mode: "signed", approvers: ["SHA256:x"] }],
+  ])("REQ-26 approvazione predefinita con %j", (text, expected) => {
+    expect(parseConfig(`${BASE_CONFIG}${text}`, "x").approval).toEqual(expected);
+  });
+
+  it("REQ-26 la configurazione creata da init usa review su main", () => {
+    expect(parseConfig(CONFIG_TEMPLATE, "x").approval).toEqual({ mode: "review", branch: "main" });
+  });
+
   it("AC-05 config mancante: exit 2", async () => {
     const dir = makeProject({});
     const r = await maat(["lint", "--config", "non-esiste.yml"], dir);

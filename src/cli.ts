@@ -27,8 +27,9 @@ const USAGE = `Uso: maat <comando> [opzioni]
 Comandi:
   init [--force]                       crea maat.config.yml
   lint                                 controlli statici sugli ID della spec
-  verify [--phase F] [--format md|json] [--out file]
+  verify [--phase F] [--format md|json] [--out file] [--in-review]
                                        calcola gli stati dai risultati JUnit e dalle evidenze
+                                       (--in-review: nella pipeline della PR, modalità review)
   manifest [--check]                   genera o confronta maat.manifest.json
   attest ID [--build --configuration --dataset --at --expected --actual testo]
             [--log rif]... [--scope glob]...
@@ -64,6 +65,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         format: { type: "string" },
         out: { type: "string" },
         check: { type: "boolean" },
+        "in-review": { type: "boolean" },
         build: { type: "string" },
         configuration: { type: "string" },
         dataset: { type: "string" },
@@ -106,7 +108,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         if (format !== "md" && format !== "json") throw new MaatError(`--format ${format}: ammessi md, json`, 2);
         const project = await loadProject(configPath);
         const results = await loadResults(project);
-        const report = verify(project.spec, results, project.phases, values.phase, loadEvidence(project.config, project.spec), project.config.approval.mode);
+        const report = verify(project.spec, results, project.phases, values.phase, loadEvidence(project.config, project.spec, values["in-review"]), project.config.approval);
         const text = format === "json" ? renderJson(report) : renderMarkdown(report);
         if (values.out) writeFileSync(resolve(io.cwd, values.out), text, "utf8");
         else io.stdout(text);

@@ -13,6 +13,11 @@ export interface PrefixDef {
   pattern: RegExp;
 }
 
+export type Approval =
+  | { mode: "signed" | "author"; approvers: string[] }
+  /** Approva la PR verso `branch`, letto da origin. */
+  | { mode: "review"; branch: string };
+
 export interface Config {
   /** Cartella della configurazione: radice di glob e percorsi. */
   root: string;
@@ -27,8 +32,10 @@ export interface Config {
   /** Assente: si ricava dal front-matter della prima spec. */
   phases: string[] | undefined;
   defaultPhase: string;
-  approval: { mode: "signed" | "author"; approvers: string[] };
+  approval: Approval;
 }
+
+const DEFAULT_BRANCH = "main";
 
 export const DEFAULT_CONFIG_FILE = "maat.config.yml";
 
@@ -133,13 +140,25 @@ export function parseConfig(text: string, file: string): Config {
   if (typeof defaultPhase !== "string" || defaultPhase.length === 0) fail("default_phase", "deve essere una stringa");
   if (phases && !phases.includes(defaultPhase)) fail("default_phase", `non presente in phases (${phases.join(", ")})`);
 
-  let approval: Config["approval"] = { mode: "signed", approvers: [] };
+  let approval: Approval = { mode: "review", branch: DEFAULT_BRANCH };
   if (raw["approval"] !== undefined) {
     if (!isObj(raw["approval"])) fail("approval", "deve essere una mappa");
-    checkKeys(raw["approval"], ["mode", "approvers"], "approval");
-    const mode = raw["approval"]["mode"] ?? "signed";
-    if (mode !== "signed" && mode !== "author") fail("approval.mode", "ammessi: signed, author");
-    approval = { mode, approvers: stringList(raw["approval"]["approvers"], "approval.approvers", false) };
+    checkKeys(raw["approval"], ["mode", "approvers", "branch"], "approval");
+    const approvers = stringList(raw["approval"]["approvers"], "approval.approvers", false);
+    // Chi elenca approvatori senza mode ha scritto la configurazione quando il default era signed.
+    const mode = raw["approval"]["mode"] ?? (approvers.length > 0 ? "signed" : "review");
+    if (mode !== "signed" && mode !== "author" && mode !== "review") fail("approval.mode", "ammessi: review, signed, author");
+    const branch = raw["approval"]["branch"] ?? (mode === "review" ? DEFAULT_BRANCH : undefined);
+    if (mode === "review") {
+      if (typeof branch !== "string" || !/^[A-Za-z0-9_][\w./-]*$/.test(branch)) {
+        fail("approval.branch", "nome di branch non valido");
+      }
+      if (approvers.length > 0) fail("approval.approvers", "non usato in modalità review: chi approva lo decidono le policy del branch");
+      approval = { mode, branch };
+    } else {
+      if (branch !== undefined) fail("approval.branch", "ammesso solo in modalità review");
+      approval = { mode, approvers };
+    }
   }
 
   return {
@@ -211,8 +230,9 @@ default_phase: F1
 
 # Approvazione delle evidenze manuali (.maat/evidence).
 approval:
-  mode: signed        # signed | author
-  approvers: []       # signed: fingerprint delle chiavi (SHA256:… o GPG); author: email
+  mode: review        # approva chi approva la PR verso branch; alternative: signed | author
+  branch: main        # branch protetto, letto da origin
+  # approvers: []     # solo signed (fingerprint SHA256:… o GPG) e author (email)
 `;
 
 export function initConfig(path: string, force: boolean): void {

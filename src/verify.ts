@@ -1,3 +1,4 @@
+import type { Approval } from "./config.js";
 import { MaatError } from "./errors.js";
 import type { EvidenceReport } from "./evidence.js";
 import { escapeForRegex } from "./ids.js";
@@ -44,7 +45,7 @@ export function verify(
   phases: readonly string[],
   phase: string | undefined,
   evidence: readonly EvidenceReport[] = [],
-  approvalMode: "signed" | "author" = "signed",
+  approval?: Approval,
 ): VerifyReport {
   if (phase !== undefined && !phases.includes(phase)) {
     throw new MaatError(`--phase ${phase}: fase sconosciuta (fasi: ${phases.join(", ")})`, 2);
@@ -91,7 +92,7 @@ export function verify(
     let origin: CriterionReport["origin"] = null;
     let reason: string;
     const attested = evidence.filter((e) => e.criterion === c.id);
-    const valid = attested.find((e) => e.state === "VALIDA");
+    const valid = attested.find((e) => e.state === "VALIDA") ?? attested.find((e) => e.state === "IN_REVIEW");
     const excluder = decisions.find((d) =>
       d.excludes.some((e) => e.ids.includes(c.id) && (e.phases.length === 0 || e.phases.includes(verified))),
     );
@@ -126,8 +127,11 @@ export function verify(
   });
 
   const hints: string[] = [];
-  if (approvalMode === "author" && evidence.length > 0) {
+  if (approval?.mode === "author" && evidence.length > 0) {
     hints.push("approvazione in modalità author: l'email dell'autore non distingue un umano da un agente (usa approval.mode: signed)");
+  }
+  if (approval?.mode === "review" && evidence.length > 0) {
+    hints.push(`approvazione in modalità review: vale solo se origin/${approval.branch} accetta modifiche unicamente con PR approvate da un umano`);
   }
   const prefixes = [...new Set(criteria.map((c) => c.prefix))];
   if (prefixes.length > 0) {

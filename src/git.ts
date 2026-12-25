@@ -30,6 +30,15 @@ export function headCommit(cwd: string): string | undefined {
   return git(cwd, "rev-parse", "--verify", "HEAD")?.trim();
 }
 
+/** Identificativo del contenuto di un file in un commit o branch. */
+export function blobId(cwd: string, ref: string, path: string): string | undefined {
+  return git(cwd, "rev-parse", "--verify", `${ref}:./${path}`)?.trim();
+}
+
+export function hasRef(cwd: string, ref: string): boolean {
+  return git(cwd, "rev-parse", "--verify", `${ref}^{commit}`) !== undefined;
+}
+
 export function isShallow(cwd: string): boolean {
   return git(cwd, "rev-parse", "--is-shallow-repository")?.trim() !== "false";
 }

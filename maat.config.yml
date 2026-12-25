@@ -25,5 +25,5 @@ undetermined_markers: [DA_DETERMINARE, TBD]
 default_phase: F1
 
 approval:
-  mode: signed        # signed | author (vedi DEC-09)
-  approvers: []       # signed: fingerprint delle chiavi (SHA256:… o GPG); author: email
+  mode: review        # approva chi approva la PR (DEC-11)
+  branch: main

@@ -47,8 +47,11 @@ Non obiettivi:
 | DEC-06 | L'evidenza manuale decade se il diff tocca i glob dichiarati; senza glob decade a ogni commit. | approvata |
 | DEC-07 | Implementazione in TypeScript, distribuzione `npx`. | approvata |
 | DEC-08 | Licenza Apache-2.0; repository locale, nessuna pubblicazione per ora. | approvata |
-| DEC-09 | Approvazione umana: modalità `author` (debole) e `signed` (commit firmato con chiave non accessibile all'agente). Default `signed`. | approvata |
+| DEC-09 | Approvazione umana: modalità `author` (debole) e `signed` (commit firmato con chiave non accessibile all'agente), alternative a quella predefinita (DEC-11). | approvata |
 | DEC-10 | Vulcan è il primo utilizzatore: Dispatch esegue `lint` prima di smistare, Anubis legge il report di `verify`. | proposta |
+| DEC-11 | Modalità di approvazione predefinita `review`: approva chi approva la PR verso il branch protetto. Nessuna chiave da gestire; la fiducia si sposta sulle policy del branch. | approvata |
+
+Rischio legato a DEC-11: Maat non vede le policy. Se si può scrivere sul branch senza PR approvata, l'approvazione non vale nulla: il report lo ricorda sempre.
 
 Rischio legato a DEC-09: gli agenti committano con l'identità git dell'utente, quindi la modalità `author` non distingue l'umano dall'agente. È ammessa solo con avviso esplicito nel report.
 
@@ -116,10 +119,12 @@ REQ-19 — `maat.exceptions.yml` ammette solo: ID non presenti nel testo (senza 
 
 REQ-20 — Un'evidenza in `.maat/evidence/<ID>-<commit>.yml` è valida se:
 - contiene build, configurazione, dataset, istante, risultato atteso, risultato ottenuto, riferimenti ai log, commit attestato, glob di ambito;
-- è approvata secondo la modalità di DEC-09;
+- è approvata secondo la modalità configurata (DEC-11 o DEC-09);
 - nessun file modificato tra commit attestato e commit verificato ricade nei glob dichiarati (senza glob: nessun file modificato). I file in `.maat/evidence/` non contano: altrimenti il commit di approvazione farebbe scadere l'evidenza che approva.
 
-L'approvazione è il passaggio a `status: approvata` nell'ultimo commit che tocca il file. In modalità `signed` quel commit deve avere una firma valida e il fingerprint della chiave deve essere fra gli approvatori; un'email non basta. Vale il contenuto committato, non la copia di lavoro. Il commit attestato deve appartenere alla storia del commit verificato e il clone deve essere completo.
+Nelle modalità `signed` e `author` l'approvazione è il passaggio a `status: approvata` nell'ultimo commit che tocca il file. In modalità `signed` quel commit deve avere una firma valida e il fingerprint della chiave deve essere fra gli approvatori; un'email non basta. Vale il contenuto committato, non la copia di lavoro. Il commit attestato deve appartenere alla storia del commit verificato e il clone deve essere completo.
+
+REQ-26 — La modalità predefinita è `review`, con branch `main`; se sono indicati approvatori senza modalità vale `signed`. In modalità `review` un'evidenza è approvata se il suo contenuto coincide con quello presente su `origin/<approval.branch>`; il campo `status` non conta, perché l'approvazione è la PR. Se non è ancora sul branch non è approvata. `verify --in-review`, per la pipeline della PR, la conta come `IN_REVIEW` e lo scrive nel report. Validità e scadenza seguono REQ-20.
 
 REQ-21 — `maat attest <ID>` crea un'evidenza in stato `proposta`; non può produrre un'evidenza approvata.
 
@@ -216,6 +221,12 @@ Riferimenti: REQ-21, DEC-05, DEC-09. Fase: F2.
 Given: modalità `signed`; un'evidenza creata con `maat attest` e committata senza firma valida di un approvatore.
 When: si esegue `maat verify`.
 Then: il criterio non è `SUPERATO`; il report indica l'evidenza come non approvata.
+
+AC-17 — Approvazione con la PR
+Riferimenti: REQ-26, DEC-11. Fase: F2.
+Given: modalità `review` con branch `main`; un'evidenza committata su un altro branch.
+When: si esegue `verify`, poi `verify --in-review`, poi `verify` dopo il merge su `main`.
+Then: exit code 1 con evidenza `NON_APPROVATA`; 0 con evidenza `IN_REVIEW`; 0 con evidenza `VALIDA`.
 
 AC-11 — Contratto con l'agente
 Riferimenti: REQ-23, OBJ-03. Fase: F3.

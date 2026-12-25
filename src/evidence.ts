@@ -1,15 +1,15 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
-import type { Config } from "./config.js";
+import type { Approval, Config } from "./config.js";
 import { MaatError } from "./errors.js";
-import { git, headCommit, isAncestor, isShallow, lastCommitOf } from "./git.js";
+import { blobId, git, hasRef, headCommit, isAncestor, isShallow, lastCommitOf } from "./git.js";
 import { readText } from "./project.js";
 import { isCriterion, type SpecModel } from "./spec/model.js";
 
 export const EVIDENCE_DIR = ".maat/evidence";
 
-export type EvidenceState = "VALIDA" | "SCADUTA" | "NON_APPROVATA" | "NON_VALIDA";
+export type EvidenceState = "VALIDA" | "IN_REVIEW" | "SCADUTA" | "NON_APPROVATA" | "NON_VALIDA";
 
 export interface EvidenceReport {
   criterion: string;
@@ -77,8 +77,20 @@ function parseEvidence(text: string, fileName: string): Evidence | string {
 const normalizeKey = (k: string): string => (k.startsWith("SHA256:") ? k : k.replace(/\s+/g, "").toUpperCase());
 const isFingerprint = (k: string): boolean => /^SHA256:|^(?:[0-9A-F]{40}|[0-9A-F]{64})$/.test(normalizeKey(k));
 
+type Outcome = { by: string } | { pending: string } | { reason: string };
+
+function checkReview(root: string, head: string, path: string, branch: string, inReview: boolean): Outcome {
+  const ref = `refs/remotes/origin/${branch}`;
+  if (!hasRef(root, ref)) return { reason: `origin/${branch} non trovato: scarica il branch con git fetch` };
+  if (blobId(root, ref, path) === blobId(root, head, path)) return { by: `PR su origin/${branch}` };
+  return inReview
+    ? { pending: `in attesa di approvazione della PR verso ${branch}` }
+    : { reason: `non ancora su origin/${branch}: serve una PR approvata` };
+}
+
 /** Chi ha approvato, oppure il motivo per cui l'approvazione non vale. */
-function checkApproval(root: string, head: string, path: string, approval: Config["approval"]): { by: string } | { reason: string } {
+function checkApproval(root: string, head: string, path: string, approval: Approval, inReview: boolean): Outcome {
+  if (approval.mode === "review") return checkReview(root, head, path, approval.branch, inReview);
   const last = lastCommitOf(root, head, path);
   if (!last) return { reason: "commit di approvazione non trovato" };
   if (approval.mode === "author") {
@@ -87,14 +99,14 @@ function checkApproval(root: string, head: string, path: string, approval: Confi
       : { reason: `${last.authorEmail} non è fra gli approvatori` };
   }
   const trusted = approval.approvers.filter(isFingerprint).map(normalizeKey);
-  if (trusted.length === 0) return { reason: "nessun fingerprint in approval.approvers (richiesto in modalità signed)" };
+  if (trusted.length === 0) return { reason: "nessun fingerprint in approval.approvers (richiesto in modalità signed; per approvare con la PR usa mode: review)" };
   const [key] = last.signedBy;
   if (key === undefined) return { reason: "l'ultimo commit dell'evidenza non ha una firma valida" };
   const by = last.signedBy.find((k) => trusted.includes(normalizeKey(k)));
   return by === undefined ? { reason: `la chiave ${key} non è fra gli approvatori` } : { by };
 }
 
-function evaluate(config: Config, criteria: ReadonlySet<string>, head: string | undefined, name: string): EvidenceReport {
+function evaluate(config: Config, criteria: ReadonlySet<string>, head: string | undefined, name: string, inReview: boolean): EvidenceReport {
   const { root } = config;
   const file = `${EVIDENCE_DIR}/${name}`;
   const committed = head === undefined ? undefined : git(root, "cat-file", "blob", `${head}:./${file}`);
@@ -106,10 +118,10 @@ function evaluate(config: Config, criteria: ReadonlySet<string>, head: string | 
   if (!criteria.has(criterion)) return as("NON_VALIDA", `criterio ${criterion} non definito nella spec`);
   if (head === undefined) return as("NON_VALIDA", "nessun commit git leggibile");
   if (committed === undefined) return as("NON_APPROVATA", "evidenza non committata");
-  if (e.status !== "approvata") return as("NON_APPROVATA", "stato proposta");
+  if (config.approval.mode !== "review" && e.status !== "approvata") return as("NON_APPROVATA", "stato proposta");
   // Nel commit di confine di un clone parziale ogni file risulta aggiunto lì, firma compresa.
   if (isShallow(root)) return as("NON_VALIDA", "clone parziale: serve la storia completa (fetch-depth: 0)");
-  const approval = checkApproval(root, head, file, config.approval);
+  const approval = checkApproval(root, head, file, config.approval, inReview);
   if ("reason" in approval) return as("NON_APPROVATA", approval.reason);
   if (!isAncestor(root, e.commit, head)) return as("NON_VALIDA", "commit attestato assente dalla storia del commit verificato");
 
@@ -121,17 +133,21 @@ function evaluate(config: Config, criteria: ReadonlySet<string>, head: string | 
   if (diff === undefined) return as("NON_VALIDA", "scope: glob non leggibile da git");
   const first = diff.split("\0").filter((f) => f.length > 0).sort(cmp)[0];
   if (first !== undefined) return as("SCADUTA", `invalidata da ${first}`);
+  if ("pending" in approval) return as("IN_REVIEW", approval.pending);
   return as("VALIDA", `approvata da ${approval.by}`);
 }
 
-export function loadEvidence(config: Config, spec: SpecModel): EvidenceReport[] {
+export function loadEvidence(config: Config, spec: SpecModel, inReview = false): EvidenceReport[] {
+  if (inReview && config.approval.mode !== "review") {
+    throw new MaatError("verify: --in-review richiede approval.mode: review", 2);
+  }
   const dir = join(config.root, EVIDENCE_DIR);
   if (!existsSync(dir)) return [];
   const names = readdirSync(dir).filter((n) => /\.ya?ml$/.test(n)).sort(cmp);
   if (names.length === 0) return [];
   const criteria = new Set(spec.definitions.filter(isCriterion).map((d) => d.id));
   const head = headCommit(config.root);
-  return names.map((n) => evaluate(config, criteria, head, n));
+  return names.map((n) => evaluate(config, criteria, head, n, inReview));
 }
 
 export interface Attestation {

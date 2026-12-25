@@ -41,7 +41,13 @@ Il frammento da incollare nell'`AGENTS.md` dei progetti è in [`templates/AGENTS
 
 ## Evidenze manuali
 
-Per i criteri che nessun test può coprire. Chiunque, agente compreso, può proporre:
+Alcuni criteri nessun test li può verificare: "il deploy in staging risponde", "la stampa è leggibile". Per questi si scrive un'**evidenza**, cioè un file che dice che cosa è stato controllato e con quale risultato, e una persona la approva.
+
+**L'approvazione è quella della pull request. Non servono chiavi né firme**, e funziona allo stesso modo su Windows, macOS e Linux, con GitHub e Azure DevOps.
+
+### Come si fa
+
+**1. Si propone l'evidenza**, a mano o tramite l'agente, su un branch di lavoro:
 
 ```
 maat attest AC-07 --build 1.4.0 --configuration staging --dataset demo \
@@ -49,15 +55,121 @@ maat attest AC-07 --build 1.4.0 --configuration staging --dataset demo \
   --log logs/run.txt --scope 'deploy/**'
 ```
 
-Il file nasce in `.maat/evidence/` con `status: proposta`. Per approvarlo un umano lo controlla, scrive `status: approvata` e lo committa con la propria firma (`git commit -S`). Il fingerprint della chiave va in `approval.approvers`: per SSH lo dà `ssh-keygen -lf chiave.pub`.
+Maat crea un file in `.maat/evidence/`, legato al commit corrente. `--scope` indica i file da cui dipende la verifica. Se manca un campo, Maat lo dice: si completa aprendo il file.
 
-L'evidenza scade quando cambia un file nei glob di `scope` (sintassi glob dei pathspec git, senza graffe); senza `scope` scade a ogni file modificato. Il report elenca ogni evidenza con stato e motivo.
+**2. Si fa il commit e si apre la PR** verso `main`. Il campo `status: proposta` resta com'è.
+
+**3. Le persone incaricate leggono il file nella PR e premono *Approve*.**
+
+**4. Si completa la PR.** Da quel momento `maat verify` dà il criterio come `SUPERATO (manuale)`.
+
+### Configurazione
+
+È quella predefinita, già presente nel file creato da `maat init`:
+
+```yaml
+approval:
+  mode: review
+  branch: main     # il vostro branch protetto
+```
+
+Se il file contiene `mode: signed` perché è stato creato con una versione precedente, sostituisci il blocco `approval` con questo.
+
+### Policy del branch (da impostare una volta)
+
+Maat considera approvato ciò che è arrivato su `origin/main`: a garantire che ci arrivi solo con l'ok di una persona sono le policy. **Senza policy l'approvazione non vale nulla.**
+
+| Regola | Azure DevOps (*Branch policies*) | GitHub (*Rulesets*) |
+|--------|----------------------------------|---------------------|
+| Solo PR, con N approvazioni | *Require a minimum number of reviewers* | *Require a pull request before merging* |
+| Chi apre la PR non si approva da solo | *Allow requestors to approve their own changes* disattivato | già così |
+| Nuovo push, voti azzerati | *Reset all approval votes* | *Dismiss stale pull request approvals* |
+| Revisori fissi su `.maat/evidence/` e `maat.config.yml` | *Automatically included reviewers* con filtro sul percorso | `CODEOWNERS` e *Require review from Code Owners* |
+| Maat obbligatorio | *Build validation* | *Require status checks to pass* |
+
+Se gli approvatori sono più di uno, N stabilisce se ne basta uno o se ne servono di più. L'agente non deve poter approvare con l'account di una persona.
+
+### Pipeline
+
+Nella pipeline della PR si aggiunge `--in-review`: l'evidenza non è ancora su `main`, quindi conta come `IN_REVIEW`, in attesa di approvazione, e il controllo può passare. Altrove l'opzione non si usa. Serve sempre la storia git completa.
+
+Azure DevOps:
+
+```yaml
+steps:
+  - checkout: self
+    fetchDepth: 0
+  - task: UseNode@1
+    inputs: { version: '22.x' }
+  # qui i test, che producono il JUnit XML
+  - ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+    - script: npx --yes github:LuPaLa-Coder/Maat verify --phase F1 --in-review
+  - ${{ else }}:
+    - script: npx --yes github:LuPaLa-Coder/Maat verify --phase F1
+```
+
+GitHub Actions:
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+    with: { fetch-depth: 0 }
+  - uses: actions/setup-node@v7
+    with: { node-version: 22 }
+  # qui i test, che producono il JUnit XML
+  - run: npx --yes github:LuPaLa-Coder/Maat verify --phase F1 ${{ github.event_name == 'pull_request' && '--in-review' || '' }}
+```
+
+### Quando scade
+
+L'evidenza scade quando cambia un file nei glob di `scope`; senza `scope`, a ogni file modificato. A quel punto si ripete la verifica e si propone una nuova evidenza. I glob seguono la sintassi dei pathspec git, senza graffe.
+
+| Stato nel report | Che cosa fare |
+|------------------|---------------|
+| `VALIDA` | Niente. |
+| `IN_REVIEW` | Leggere il file e approvare la PR. |
+| `NON_APPROVATA` | Portarla su `main` con una PR approvata. Se c'è già, eseguire `git fetch`. |
+| `SCADUTA` | Rifare la verifica: il report dice quale file è cambiato. |
+| `NON_VALIDA` | Correggere ciò che indica il motivo: campo mancante, clone parziale, commit assente. |
+
+**Se chiudete le PR con squash o rebase**, create l'evidenza dopo che il codice è già su `main`, in una PR a parte: altrimenti il commit a cui è legata sparisce dalla storia e risulta `NON_VALIDA`.
+
+### Alternativa: commit firmati (`mode: signed`)
+
+Solo per chi usa già le chiavi di firma e non vuole dipendere dalle policy del branch. Tutti gli altri possono saltare questa parte.
+
+**Perché la firma.** Nome ed email di un commit li può scrivere chiunque, anche un agente. La firma invece si fa con una chiave privata protetta da passphrase: se è valida, ha approvato chi possiede quella chiave.
+
+**Preparazione, una volta sola.** Crea una chiave dedicata e di' a git di usarla in questo repository:
+
+```
+ssh-keygen -t ed25519 -f ~/.ssh/maat_firma       # scegli una passphrase
+git config gpg.format ssh
+git config user.signingkey ~/.ssh/maat_firma
+ssh-keygen -lf ~/.ssh/maat_firma.pub             # mostra l'impronta SHA256:…
+```
+
+Poi metti l'impronta in `maat.config.yml` e committa:
+
+```yaml
+approval:
+  mode: signed
+  approvers: ['SHA256:…']
+```
+
+**Ogni approvazione.** Controlla il file, cambia `status: proposta` in `status: approvata` e firma il commit (git chiede la passphrase):
+
+```
+git add .maat/evidence
+git commit -S -m "Approva evidenza AC-07"
+maat verify        # AC-07 risulta SUPERATO (manuale)
+```
 
 Da sapere:
-- la chiave dell'approvatore non deve essere utilizzabile dall'agente: serve una passphrase o una chiave hardware;
-- chi può modificare `maat.config.yml` può aggiungersi agli approvatori: proteggi il file con la code review;
-- in CI serve la storia completa (`fetch-depth: 0`) e, per le firme GPG, la chiave pubblica importata; squash e rebase riscrivono i commit e invalidano le evidenze;
-- `approval.mode: author` controlla solo l'email dell'autore, che un agente può usare: il report lo segnala.
+- la chiave non deve essere utilizzabile dall'agente: serve una passphrase o una chiave hardware, e non va caricata in `ssh-agent`, che firmerebbe senza chiedere nulla;
+- basta la firma di uno degli approvatori; chi può modificare `maat.config.yml` può aggiungersi all'elenco, quindi proteggi il file con la code review;
+- per le firme GPG, in CI va importata la chiave pubblica; squash e rebase fanno perdere le firme;
+- `mode: author` controlla solo l'email dell'autore, che un agente può usare: il report lo segnala.
 
 ## Usarlo su un progetto esistente, con un coding agent
 

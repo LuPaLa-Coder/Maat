@@ -70,13 +70,18 @@
       "test/manifest.test.ts::manifest > AC-15 REQ-19 le exceptions finiscono nel manifest",
       "test/manifest.test.ts::manifest > AC-15 REQ-19 maat.exceptions.yml con chiavi diverse: exit 2"
     ],
-    "AC-16": []
+    "AC-16": [],
+    "AC-17": [
+      "test/evidence.test.ts::approvazione con la PR (modalità review) > AC-17 prima della PR non approvata, nella PR in review, dopo il merge valida",
+      "test/evidence.test.ts::approvazione con la PR (modalità review) > AC-17 squash della PR: valida se il commit attestato era già su main",
+      "test/evidence.test.ts::approvazione con la PR (modalità review) > AC-17 un'evidenza modificata dopo il merge torna non approvata"
+    ]
   },
   "definitions": [
     {
       "file": "spec/maat.spec.md",
       "id": "AC-01",
-      "line": 136,
+      "line": 141,
       "phase": "F1",
       "refs": [
         "OBJ-01",
@@ -88,7 +93,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-02",
-      "line": 142,
+      "line": 147,
       "phase": "F1",
       "refs": [
         "REQ-04",
@@ -101,7 +106,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-03",
-      "line": 148,
+      "line": 153,
       "phase": "F1",
       "refs": [
         "REQ-07"
@@ -111,7 +116,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-04",
-      "line": 154,
+      "line": 159,
       "phase": "F1",
       "refs": [
         "REQ-10",
@@ -123,7 +128,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-05",
-      "line": 160,
+      "line": 165,
       "phase": "F1",
       "refs": [
         "REQ-03",
@@ -137,7 +142,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-06",
-      "line": 166,
+      "line": 171,
       "phase": "F1",
       "refs": [
         "OBJ-03",
@@ -148,7 +153,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-07",
-      "line": 172,
+      "line": 177,
       "phase": "F1",
       "refs": [
         "REQ-17",
@@ -159,7 +164,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-08",
-      "line": 178,
+      "line": 183,
       "phase": "F1",
       "refs": [
         "OBJ-02"
@@ -169,7 +174,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-09",
-      "line": 208,
+      "line": 213,
       "phase": "F2",
       "refs": [
         "DEC-06",
@@ -181,7 +186,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-10",
-      "line": 214,
+      "line": 219,
       "phase": "F2",
       "refs": [
         "DEC-05",
@@ -193,7 +198,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-11",
-      "line": 220,
+      "line": 231,
       "phase": "F3",
       "refs": [
         "OBJ-03",
@@ -204,7 +209,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-12",
-      "line": 184,
+      "line": 189,
       "phase": "F1",
       "refs": [
         "REQ-11",
@@ -215,7 +220,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-13",
-      "line": 190,
+      "line": 195,
       "phase": "F1",
       "refs": [
         "REQ-01",
@@ -226,7 +231,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-14",
-      "line": 196,
+      "line": 201,
       "phase": "F1",
       "refs": [
         "REQ-06"
@@ -236,7 +241,7 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-15",
-      "line": 202,
+      "line": 207,
       "phase": "F1",
       "refs": [
         "REQ-19"
@@ -246,10 +251,21 @@
     {
       "file": "spec/maat.spec.md",
       "id": "AC-16",
-      "line": 227,
+      "line": 238,
       "phase": "F3",
       "refs": [
         "REQ-24"
+      ],
+      "role": "criterion"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "AC-17",
+      "line": 225,
+      "phase": "F2",
+      "refs": [
+        "DEC-11",
+        "REQ-26"
       ],
       "role": "criterion"
     },
@@ -313,13 +329,22 @@
       "file": "spec/maat.spec.md",
       "id": "DEC-09",
       "line": 50,
-      "refs": [],
+      "refs": [
+        "DEC-11"
+      ],
       "role": "decision"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "DEC-10",
       "line": 51,
+      "refs": [],
+      "role": "decision"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "DEC-11",
+      "line": 52,
       "refs": [],
       "role": "decision"
     },
@@ -347,91 +372,91 @@
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-01",
-      "line": 59,
+      "line": 62,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-02",
-      "line": 61,
+      "line": 64,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-03",
-      "line": 63,
+      "line": 66,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-04",
-      "line": 67,
+      "line": 70,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-05",
-      "line": 69,
+      "line": 72,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-06",
-      "line": 71,
+      "line": 74,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-07",
-      "line": 75,
+      "line": 78,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-08",
-      "line": 77,
+      "line": 80,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-09",
-      "line": 79,
+      "line": 82,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-10",
-      "line": 83,
+      "line": 86,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-11",
-      "line": 85,
+      "line": 88,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-12",
-      "line": 87,
+      "line": 90,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-13",
-      "line": 93,
+      "line": 96,
       "refs": [
         "REQ-20"
       ],
@@ -440,87 +465,97 @@
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-14",
-      "line": 101,
+      "line": 104,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-15",
-      "line": 103,
+      "line": 106,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-16",
-      "line": 105,
+      "line": 108,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-17",
-      "line": 109,
+      "line": 112,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-18",
-      "line": 111,
+      "line": 114,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-19",
-      "line": 113,
+      "line": 116,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-20",
-      "line": 117,
+      "line": 120,
       "refs": [
-        "DEC-09"
+        "DEC-09",
+        "DEC-11"
       ],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-21",
-      "line": 124,
+      "line": 129,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-22",
-      "line": 126,
+      "line": 131,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-23",
-      "line": 130,
+      "line": 135,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-24",
-      "line": 132,
+      "line": 137,
       "refs": [],
       "role": "requirement"
     },
     {
       "file": "spec/maat.spec.md",
       "id": "REQ-25",
-      "line": 89,
+      "line": 92,
       "refs": [],
+      "role": "requirement"
+    },
+    {
+      "file": "spec/maat.spec.md",
+      "id": "REQ-26",
+      "line": 127,
+      "refs": [
+        "REQ-20"
+      ],
       "role": "requirement"
     }
   ],

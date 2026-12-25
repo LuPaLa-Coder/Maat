@@ -41,7 +41,13 @@ The snippet to paste into a project's `AGENTS.md` is in [`templates/AGENTS.md`](
 
 ## Manual evidence
 
-For criteria no test can cover. Anyone, agents included, can propose it:
+Some criteria cannot be checked by any test: "the staging deployment responds", "the printout is readable". For these you write a piece of **evidence**, a file stating what was checked and with what result, and a person approves it.
+
+**The approval is the pull request approval. No keys, no signatures**, and it works the same way on Windows, macOS and Linux, with GitHub and Azure DevOps.
+
+### How it works
+
+**1. Propose the evidence**, by hand or through the agent, on a working branch:
 
 ```
 maat attest AC-07 --build 1.4.0 --configuration staging --dataset demo \
@@ -49,15 +55,121 @@ maat attest AC-07 --build 1.4.0 --configuration staging --dataset demo \
   --log logs/run.txt --scope 'deploy/**'
 ```
 
-The file is created in `.maat/evidence/` with `status: proposta` (proposed). To approve it, a human reviews it, sets `status: approvata` (approved) and commits it with their own signature (`git commit -S`). The key fingerprint goes in `approval.approvers`; for SSH, `ssh-keygen -lf key.pub` prints it.
+Maat creates a file in `.maat/evidence/`, tied to the current commit. `--scope` lists the files the check depends on. If a field is missing Maat says so: open the file and fill it in.
 
-Evidence expires when a file matching the `scope` globs changes (git pathspec glob syntax, no braces); without `scope` it expires on any file change. The report lists every piece of evidence with its state and reason.
+**2. Commit it and open the PR** to `main`. Leave `status: proposta` (proposed) as it is.
+
+**3. The people in charge read the file in the PR and press *Approve*.**
+
+**4. Complete the PR.** From then on `maat verify` reports the criterion as `SUPERATO (manuale)`, i.e. passed manually.
+
+### Configuration
+
+This is the default, already in the file created by `maat init`:
+
+```yaml
+approval:
+  mode: review
+  branch: main     # your protected branch
+```
+
+If your file says `mode: signed` because an earlier version created it, replace the `approval` block with this one.
+
+### Branch policies (set once)
+
+Maat treats whatever reached `origin/main` as approved: the policies are what guarantee it only gets there with a person's consent. **Without policies the approval is worth nothing.**
+
+| Rule | Azure DevOps (*Branch policies*) | GitHub (*Rulesets*) |
+|------|----------------------------------|---------------------|
+| PRs only, with N approvals | *Require a minimum number of reviewers* | *Require a pull request before merging* |
+| PR authors cannot approve themselves | *Allow requestors to approve their own changes* turned off | already the case |
+| New push resets votes | *Reset all approval votes* | *Dismiss stale pull request approvals* |
+| Fixed reviewers on `.maat/evidence/` and `maat.config.yml` | *Automatically included reviewers* with a path filter | `CODEOWNERS` and *Require review from Code Owners* |
+| Maat is mandatory | *Build validation* | *Require status checks to pass* |
+
+Several approvers? N decides whether one is enough or more are needed. The agent must not be able to approve with a person's account.
+
+### Pipeline
+
+Add `--in-review` in the PR pipeline: the evidence is not on `main` yet, so it counts as `IN_REVIEW`, waiting for approval, and the check can pass. Don't use the option anywhere else. The full git history is always required.
+
+Azure DevOps:
+
+```yaml
+steps:
+  - checkout: self
+    fetchDepth: 0
+  - task: UseNode@1
+    inputs: { version: '22.x' }
+  # your tests here, producing the JUnit XML
+  - ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+    - script: npx --yes github:LuPaLa-Coder/Maat verify --phase F1 --in-review
+  - ${{ else }}:
+    - script: npx --yes github:LuPaLa-Coder/Maat verify --phase F1
+```
+
+GitHub Actions:
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+    with: { fetch-depth: 0 }
+  - uses: actions/setup-node@v7
+    with: { node-version: 22 }
+  # your tests here, producing the JUnit XML
+  - run: npx --yes github:LuPaLa-Coder/Maat verify --phase F1 ${{ github.event_name == 'pull_request' && '--in-review' || '' }}
+```
+
+### When it expires
+
+Evidence expires when a file matching the `scope` globs changes; without `scope`, on any file change. Then repeat the check and propose new evidence. Globs follow git pathspec syntax, no braces.
+
+| State in the report | What to do |
+|---------------------|------------|
+| `VALIDA` (valid) | Nothing. |
+| `IN_REVIEW` | Read the file and approve the PR. |
+| `NON_APPROVATA` (not approved) | Get it onto `main` with an approved PR. If it is already there, run `git fetch`. |
+| `SCADUTA` (expired) | Repeat the check: the report names the file that changed. |
+| `NON_VALIDA` (invalid) | Fix what the reason says: missing field, shallow clone, missing commit. |
+
+**If you close PRs with squash or rebase**, create the evidence after the code is already on `main`, in a separate PR: otherwise the commit it is tied to disappears from history and it becomes `NON_VALIDA`.
+
+### Alternative: signed commits (`mode: signed`)
+
+Only for those who already use signing keys and don't want to depend on branch policies. Everyone else can skip this part.
+
+**Why a signature.** Anyone, agents included, can write any name and email on a commit. A signature is made with a private key protected by a passphrase: if it is valid, the owner of that key approved.
+
+**One-time setup.** Create a dedicated key and tell git to use it in this repository:
+
+```
+ssh-keygen -t ed25519 -f ~/.ssh/maat_signing       # choose a passphrase
+git config gpg.format ssh
+git config user.signingkey ~/.ssh/maat_signing
+ssh-keygen -lf ~/.ssh/maat_signing.pub             # prints the SHA256:… fingerprint
+```
+
+Then put the fingerprint in `maat.config.yml` and commit it:
+
+```yaml
+approval:
+  mode: signed
+  approvers: ['SHA256:…']
+```
+
+**Each approval.** Review the file, change `status: proposta` to `status: approvata` (approved) and sign the commit (git asks for the passphrase):
+
+```
+git add .maat/evidence
+git commit -S -m "Approve evidence AC-07"
+maat verify        # AC-07 becomes SUPERATO (manuale), i.e. passed manually
+```
 
 Good to know:
-- the agent must not be able to use the approver's key: protect it with a passphrase or a hardware key;
-- whoever can edit `maat.config.yml` can add themselves as an approver: protect that file with code review;
-- CI needs the full history (`fetch-depth: 0`) and, for GPG signatures, the public key imported; squash and rebase rewrite commits and invalidate evidence;
-- `approval.mode: author` only checks the author's email, which an agent can use: the report says so.
+- the agent must not be able to use the key: protect it with a passphrase or a hardware key, and don't load it into `ssh-agent`, which would sign without asking;
+- one approver's signature is enough; whoever can edit `maat.config.yml` can add themselves to the list, so protect that file with code review;
+- for GPG signatures, CI needs the public key imported; squash and rebase lose signatures;
+- `mode: author` only checks the author's email, which an agent can use: the report says so.
 
 ## Using it on an existing project, with a coding agent
 
