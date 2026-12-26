@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { junit, makeProject, maat, testcase } from "./helpers.js";
@@ -37,6 +37,52 @@ describe("manifest", () => {
     expect(r.out).toContain("AC-01: test rimosso dalla copertura: suite::AC-01 ok");
     expect(r.out).toContain("AC-01: criterio non più coperto");
     expect(r.code).toBe(1);
+  });
+
+  it("AC-19 test rinominato: segnalato come tale, exit 1", async () => {
+    const dir = makeProject({ "spec.md": SPEC, "results/r.xml": junit(testcase("AC-01 a"), testcase("AC-01 b")) });
+    await maat(["manifest"], dir);
+    writeFileSync(join(dir, "results/r.xml"), junit(testcase("AC-01 a"), testcase("AC-01 c")), "utf8");
+    const r = await maat(["manifest", "--check"], dir);
+    expect(r.out).toContain("AC-01: test rinominato o sostituito: suite::AC-01 b");
+    expect(r.out).not.toContain("rimosso dalla copertura");
+    expect(r.code).toBe(1);
+  });
+
+  it("AC-19 test perso: resta rimosso anche se il criterio è ancora coperto", async () => {
+    const dir = makeProject({ "spec.md": SPEC, "results/r.xml": junit(testcase("AC-01 a"), testcase("AC-01 b")) });
+    await maat(["manifest"], dir);
+    writeFileSync(join(dir, "results/r.xml"), junit(testcase("AC-01 a")), "utf8");
+    const r = await maat(["manifest", "--check"], dir);
+    expect(r.out).toContain("AC-01: test rimosso dalla copertura: suite::AC-01 b");
+    expect(r.out).not.toContain("rinominato");
+    expect(r.code).toBe(1);
+  });
+
+  it("AC-19 due test spariti e uno solo nuovo: non è una rinomina", async () => {
+    const dir = makeProject({ "spec.md": SPEC, "results/r.xml": junit(testcase("AC-01 a"), testcase("AC-01 b")) });
+    await maat(["manifest"], dir);
+    writeFileSync(join(dir, "results/r.xml"), junit(testcase("AC-01 c")), "utf8");
+    const r = await maat(["manifest", "--check"], dir);
+    expect(r.out).toContain("rimosso dalla copertura: suite::AC-01 a");
+    expect(r.out).toContain("rimosso dalla copertura: suite::AC-01 b");
+  });
+
+  it("AC-20 risultati più vecchi dei sorgenti di test: avviso, stesso exit code e stesso manifest", async () => {
+    const dir = makeProject({ "spec.md": SPEC, "results/r.xml": junit(testcase("AC-01 ok")), "tests/a.txt": "// AC-01\n" });
+    const set = (rel: string, seconds: number): void => utimesSync(join(dir, rel), seconds, seconds);
+    set("results/r.xml", 1000);
+    set("tests/a.txt", 2000);
+    const old = await maat(["manifest"], dir);
+    const before = readFileSync(join(dir, "maat.manifest.json"));
+    expect(old.err).toContain("results/r.xml");
+    expect(old.err).toContain("tests/a.txt");
+    expect(old.code).toBe(0);
+    set("results/r.xml", 3000);
+    const fresh = await maat(["manifest"], dir);
+    expect(fresh.err).toBe("");
+    expect(fresh.code).toBe(0);
+    expect(readFileSync(join(dir, "maat.manifest.json")).equals(before)).toBe(true);
   });
 
   it("AC-07 ID spariti dalla spec sono segnalati", async () => {

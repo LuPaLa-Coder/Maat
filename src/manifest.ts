@@ -90,7 +90,10 @@ export function checkManifest(previous: Manifest, current: Manifest): string[] {
     const before = previous.coverage[id] ?? [];
     const after = current.coverage[id];
     if (after === undefined) continue;
-    for (const t of before) if (!after.includes(t)) out.push(`${id}: test rimosso dalla copertura: ${t}`);
+    const gone = before.filter((t) => !after.includes(t));
+    const added = after.filter((t) => !before.includes(t));
+    const label = added.length >= gone.length ? "test rinominato o sostituito" : "test rimosso dalla copertura";
+    for (const t of gone) out.push(`${id}: ${label}: ${t}`);
     if (before.length > 0 && after.length === 0) out.push(`${id}: criterio non più coperto`);
   }
   const now = new Set(current.definitions.map((d) => d.id));

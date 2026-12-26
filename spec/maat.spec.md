@@ -111,7 +111,9 @@ REQ-16 — Output: report Markdown leggibile e JSON con schema versionato. Ordin
 
 REQ-17 — `maat manifest` genera `maat.manifest.json` con ID, definizioni, relazioni, coperture e voci da `maat.exceptions.yml`. Output deterministico: stesso input, stesso byte.
 
-REQ-18 — `maat manifest --check` confronta il manifest generato con quello versionato e segnala: test rimossi che coprivano un criterio, criteri che perdono copertura, ID spariti.
+REQ-18 — `maat manifest --check` confronta il manifest generato con quello versionato e segnala: test rimossi che coprivano un criterio, criteri che perdono copertura, ID spariti. Se il criterio resta coperto e ha almeno tanti test nuovi quanti quelli spariti, la segnalazione dice che il test è stato rinominato o sostituito. L'exit code è 1 in entrambi i casi.
+
+REQ-28 — `maat manifest`, con e senza `--check`, avvisa su stderr se un file di risultati JUnit è più vecchio di un file di `tests.sources`. L'avviso non cambia né l'exit code né il manifest.
 
 REQ-19 — `maat.exceptions.yml` ammette solo: ID non presenti nel testo (senza modificare la spec), riferimenti a verifiche manuali, responsabili.
 
@@ -181,6 +183,18 @@ Riferimenti: REQ-17, REQ-18. Fase: F1.
 Given: manifest versionato; si rimuove l'unico test che copre un criterio.
 When: si esegue `maat manifest --check`.
 Then: segnalazione del criterio scoperto e del test rimosso; exit code 1.
+
+AC-19 — Test rinominato e test perso
+Riferimenti: REQ-18. Fase: F1.
+Given: manifest versionato con due test su un criterio; prima se ne rinomina uno, poi lo si rimuove.
+When: si esegue `maat manifest --check` in entrambi i casi.
+Then: nel primo la segnalazione dice rinominato o sostituito, nel secondo rimosso dalla copertura; exit code 1 in entrambi.
+
+AC-20 — Risultati più vecchi dei test
+Riferimenti: REQ-28, REQ-17. Fase: F1.
+Given: risultati JUnit scritti prima dell'ultima modifica a un sorgente di test.
+When: si esegue `maat manifest`, poi lo si ripete con risultati più recenti.
+Then: il primo avvisa su stderr indicando il file di risultati e il sorgente, il secondo no; exit code 0 e manifest identico in entrambi.
 
 AC-08 — Collaudo su sé stessa
 Riferimenti: OBJ-02. Fase: F1.

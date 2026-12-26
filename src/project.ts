@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { glob } from "tinyglobby";
 import { loadConfig, type Config } from "./config.js";
@@ -30,6 +30,18 @@ export function readText(root: string, rel: string): string {
   } catch (e) {
     throw new MaatError(`${rel}: lettura impossibile (${e instanceof Error ? e.message : String(e)})`, 2);
   }
+}
+
+/** Avviso se il file di risultati meno recente precede il sorgente di test più recente. */
+export async function staleResultsWarning(config: Config): Promise<string | undefined> {
+  const byTime = async (patterns: readonly string[]): Promise<{ file: string; time: number }[]> =>
+    (await expandGlobs(config.root, patterns))
+      .map((file) => ({ file, time: statSync(join(config.root, file)).mtimeMs }))
+      .sort((a, b) => a.time - b.time);
+  const oldest = (await byTime(config.junit))[0];
+  const newest = (await byTime(config.testSources)).at(-1);
+  if (!oldest || !newest || oldest.time >= newest.time) return undefined;
+  return `${oldest.file} è più vecchio di ${newest.file}: riesegui la suite completa prima di fidarti del manifest`;
 }
 
 export async function loadProject(configPath: string): Promise<Project> {

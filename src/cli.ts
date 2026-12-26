@@ -11,7 +11,7 @@ import { isCriterion } from "./spec/model.js";
 import { parseJunit, type TestResult } from "./junit.js";
 import { formatFinding, lint, lintExitCode } from "./lint.js";
 import { buildManifest, checkManifest, readManifest, writeManifest, MANIFEST_FILE } from "./manifest.js";
-import { expandGlobs, loadProject, readText, type Project } from "./project.js";
+import { expandGlobs, loadProject, readText, staleResultsWarning, type Project } from "./project.js";
 import { renderJson } from "./report/json.js";
 import { renderMarkdown } from "./report/markdown.js";
 import { verify, verifyExitCode } from "./verify.js";
@@ -118,6 +118,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         const project = await loadProject(configPath);
         const results = await loadResults(project);
         const current = buildManifest(project.spec, results, project.exceptions);
+        const stale = await staleResultsWarning(project.config);
+        if (stale) io.stderr(`maat: attenzione: ${stale}\n`);
         if (values.check) {
           const findings = checkManifest(readManifest(project.config.root), current);
           for (const f of findings) io.stdout(`${MANIFEST_FILE}: ${f}\n`);
