@@ -72,7 +72,7 @@ describe("config", () => {
   });
 
   it("AC-13 REQ-01 --config legge il percorso indicato", async () => {
-    const dir = makeProject({ "maat.config.yml": "version: 9\n", "altra.yml": BASE_CONFIG, "spec.md": "" });
+    const dir = makeProject({ "maat.config.yml": "version: 9\n", "altra.yml": BASE_CONFIG, "spec.md": "AC-01 — Uno\n" });
     expect((await maat(["lint"], dir)).code).toBe(2);
     expect((await maat(["lint", "--config", "altra.yml"], dir)).code).toBe(0);
   });

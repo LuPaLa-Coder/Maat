@@ -3,7 +3,7 @@ import { MaatError } from "./errors.js";
 import type { EvidenceReport } from "./evidence.js";
 import { escapeForRegex } from "./ids.js";
 import type { TestResult, TestStatus } from "./junit.js";
-import { isCriterion, isDecision, type Criterion, type SpecModel } from "./spec/model.js";
+import { isCriterion, isDecision, NO_CRITERIA, type Criterion, type SpecModel } from "./spec/model.js";
 
 export type CriterionState = "SUPERATO" | "FALLITO" | "NON_ESEGUITO" | "NON_APPLICABILE";
 
@@ -39,13 +39,20 @@ export function stateLabel(c: Pick<CriterionReport, "state" | "origin">): string
   return c.state === "SUPERATO" && c.origin ? `SUPERATO (${c.origin})` : c.state;
 }
 
+export interface VerifyOptions {
+  /** Assente: tutte le fasi. */
+  phase?: string | undefined;
+  evidence?: readonly EvidenceReport[];
+  approval?: Approval;
+  /** ID dichiarati fuori dalla spec (maat.exceptions.yml). */
+  declaredIds?: readonly string[];
+}
+
 export function verify(
   spec: SpecModel,
   results: readonly TestResult[],
   phases: readonly string[],
-  phase: string | undefined,
-  evidence: readonly EvidenceReport[] = [],
-  approval?: Approval,
+  { phase, evidence = [], approval, declaredIds = [] }: VerifyOptions = {},
 ): VerifyReport {
   if (phase !== undefined && !phases.includes(phase)) {
     throw new MaatError(`--phase ${phase}: fase sconosciuta (fasi: ${phases.join(", ")})`, 2);
@@ -60,6 +67,7 @@ export function verify(
       criteria.push(d);
     }
   }
+  if (criteria.length === 0) throw new MaatError(NO_CRITERIA, 2);
   criteria.sort((a, b) => cmp(a.id, b.id));
   const decisions = spec.definitions.filter(isDecision).filter((d) => d.status?.toLowerCase() === "approvata");
 
@@ -77,7 +85,7 @@ export function verify(
 
   const reports = criteria.map((c): CriterionReport => {
     const idx = phases.indexOf(c.phase);
-    if (phase !== undefined && idx < 0) {
+    if (idx < 0) {
       throw new MaatError(`${c.file}:${c.line}: ${c.id}: fase sconosciuta ${c.phase} (fasi: ${phases.join(", ")})`, 2);
     }
     const inScope = idx <= limit;
@@ -127,6 +135,14 @@ export function verify(
   });
 
   const hints: string[] = [];
+  if (!reports.some((r) => r.inScope)) hints.push(`nessun criterio nel perimetro della fase ${phase}: il gate non verifica nulla`);
+  const known = new Set([...seen, ...declaredIds]);
+  const strays = results.map((r) => r.covers.filter((id) => !known.has(id))).filter((ids) => ids.length > 0);
+  if (strays.length > 0) {
+    const ids = [...new Set(strays.flat())].sort(cmp);
+    const list = ids.slice(0, 5).join(", ") + (ids.length > 5 ? ` e altri ${ids.length - 5}` : "");
+    hints.push(`${strays.length} test citano criteri non definiti nella spec: ${list}`);
+  }
   if (approval?.mode === "author" && evidence.length > 0) {
     hints.push("approvazione in modalità author: l'email dell'autore non distingue un umano da un agente (usa approval.mode: signed)");
   }

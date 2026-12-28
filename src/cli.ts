@@ -39,6 +39,24 @@ Opzioni globali: --config <file>, --help, --version
 Exit code: 0 ok, 1 gate/lint/check non superato, 2 configurazione, input o uso errato.
 `;
 
+const ATTEST_OPTIONS = ["build", "configuration", "dataset", "at", "expected", "actual", "log", "scope"];
+const COMMANDS = new Map<string, { options: readonly string[]; args: number }>([
+  ["init", { options: ["force"], args: 0 }],
+  ["lint", { options: [], args: 0 }],
+  ["verify", { options: ["phase", "format", "out", "in-review"], args: 0 }],
+  ["manifest", { options: ["check"], args: 0 }],
+  ["attest", { options: ATTEST_OPTIONS, args: 1 }],
+]);
+
+function checkUsage(command: string, options: readonly string[], args: readonly string[]): void {
+  const spec = COMMANDS.get(command);
+  if (!spec) throw new MaatError(`comando sconosciuto: ${command}\n\n${USAGE}`, 2);
+  const option = options.find((o) => o !== "config" && !spec.options.includes(o));
+  if (option !== undefined) throw new MaatError(`uso errato: --${option} non vale per ${command}`, 2);
+  const extra = args[spec.args];
+  if (extra !== undefined) throw new MaatError(`uso errato: ${extra} è un argomento in più per ${command}`, 2);
+}
+
 async function loadResults(project: Project): Promise<TestResult[]> {
   const { config } = project;
   if (config.junit.length === 0) {
@@ -87,6 +105,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       (values.help ? io.stdout : io.stderr)(USAGE);
       return values.help ? 0 : 2;
     }
+    checkUsage(command, Object.keys(values), positionals.slice(1));
     const configPath = resolve(io.cwd, values.config ?? DEFAULT_CONFIG_FILE);
 
     switch (command) {
@@ -99,7 +118,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         const project = await loadProject(configPath);
         const sources = await expandGlobs(project.config.root, project.config.testSources);
         const texts = sources.map((f) => readText(project.config.root, f));
-        const findings = lint(project.spec, project.config, project.exceptions, texts);
+        const findings = lint(project.spec, project.config, project.exceptions, texts, project.phases);
         for (const f of findings) io.stdout(`${formatFinding(f)}\n`);
         return lintExitCode(findings);
       }
@@ -108,7 +127,15 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         if (format !== "md" && format !== "json") throw new MaatError(`--format ${format}: ammessi md, json`, 2);
         const project = await loadProject(configPath);
         const results = await loadResults(project);
-        const report = verify(project.spec, results, project.phases, values.phase, loadEvidence(project.config, project.spec, values["in-review"]), project.config.approval);
+        const report = verify(project.spec, results, project.phases, {
+          phase: values.phase,
+          evidence: loadEvidence(project.config, project.spec, values["in-review"]),
+          approval: project.config.approval,
+          declaredIds: project.exceptions.ids.map((e) => e.id),
+        });
+        const { specs, testSources } = project.config;
+        const stale = await staleResultsWarning(project.config, [...specs, ...testSources], "report");
+        if (stale) io.stderr(`maat: attenzione: ${stale}\n`);
         const text = format === "json" ? renderJson(report) : renderMarkdown(report);
         if (values.out) writeFileSync(resolve(io.cwd, values.out), text, "utf8");
         else io.stdout(text);
@@ -118,7 +145,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         const project = await loadProject(configPath);
         const results = await loadResults(project);
         const current = buildManifest(project.spec, results, project.exceptions);
-        const stale = await staleResultsWarning(project.config);
+        const stale = await staleResultsWarning(project.config, project.config.testSources, "manifest");
         if (stale) io.stderr(`maat: attenzione: ${stale}\n`);
         if (values.check) {
           const findings = checkManifest(readManifest(project.config.root), current);

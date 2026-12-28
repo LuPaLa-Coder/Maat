@@ -1,7 +1,7 @@
 import type { Config } from "./config.js";
 import type { Exceptions } from "./exceptions.js";
 import { buildAliasMatcher, buildIdMatcher } from "./ids.js";
-import { isCriterion, type SpecModel } from "./spec/model.js";
+import { isCriterion, NO_CRITERIA, type SpecModel } from "./spec/model.js";
 
 export type Severity = "error" | "warning";
 
@@ -20,11 +20,20 @@ export function lint(
   config: Config,
   exceptions: Exceptions,
   testSources: readonly string[],
+  phases: readonly string[],
 ): Finding[] {
   const out: Finding[] = [];
   const add = (code: string, severity: Severity, file: string, line: number, message: string): void => {
     out.push({ code, severity, file, line, message });
   };
+
+  const criteria = spec.definitions.filter(isCriterion);
+  if (criteria.length === 0) add("MAAT-L006", "error", spec.files[0] ?? config.file, 1, NO_CRITERIA);
+  for (const c of criteria) {
+    if (!phases.includes(c.phase)) {
+      add("MAAT-L007", "error", c.file, c.line, `criterio ${c.id} con fase ${c.phase} non configurata (fasi: ${phases.join(", ")})`);
+    }
+  }
 
   const defined = new Set<string>(exceptions.ids.map((e) => e.id));
   const seen = new Set<string>();
@@ -50,7 +59,7 @@ export function lint(
     const criterionPrefixes = config.prefixes.filter((p) => p.role === "criterion").map((p) => p.name);
     const matcher = buildIdMatcher(criterionPrefixes);
     const aliases = buildAliasMatcher(
-      spec.definitions.filter(isCriterion).map((d) => d.id),
+      criteria.map((d) => d.id),
       config.testIdForms,
     );
     const cited = new Set<string>();

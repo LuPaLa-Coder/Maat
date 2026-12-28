@@ -53,6 +53,9 @@ export interface SpecModel {
   frontMatterPhases: string[] | undefined;
 }
 
+export const NO_CRITERIA =
+  "nessun criterio riconosciuto: servono definizioni come `AC-01 — Titolo`, non tra backtick né in blocchi di codice, con un prefisso di ruolo criterion";
+
 export function isCriterion(d: Definition): d is Criterion {
   return d.role === "criterion";
 }

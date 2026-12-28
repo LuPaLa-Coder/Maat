@@ -75,7 +75,7 @@ REQ-06 — Per ogni criterio il parser estrae: requisiti e decisioni referenziat
 
 ### 4.3 Lint statico
 
-REQ-07 — `maat lint` segnala: ID definiti più volte, riferimenti a ID non definiti, ID non conformi allo schema del prefisso, criteri senza test candidati nel codice sorgente, requisiti senza criteri.
+REQ-07 — `maat lint` segnala: ID definiti più volte, riferimenti a ID non definiti, ID non conformi allo schema del prefisso, criteri senza test candidati nel codice sorgente, requisiti senza criteri, spec senza alcun criterio riconosciuto, criteri con una fase non configurata.
 
 REQ-08 — Ogni segnalazione ha codice stabile (`MAAT-Lxxx`), severità (`error`/`warning`), file e riga.
 
@@ -101,9 +101,9 @@ REQ-13 — Regole, in ordine di precedenza:
 5. `SUPERATO (manuale)` se esiste un'evidenza manuale valida (REQ-20);
 6. `NON_ESEGUITO` altrimenti, compreso il caso di soli testcase `skipped`.
 
-REQ-14 — `maat verify --phase <F>` limita il gate ai criteri della fase indicata e delle precedenti; gli altri compaiono nel report come fuori perimetro.
+REQ-14 — `maat verify --phase <F>` limita il gate ai criteri della fase indicata e delle precedenti; gli altri compaiono nel report come fuori perimetro. Se nel perimetro non c'è nessun criterio, il report lo segnala con una nota.
 
-REQ-15 — Exit code di `verify`: 0 se ogni criterio nel perimetro è `SUPERATO` o `NON_APPLICABILE`, 1 altrimenti, 2 per errori di configurazione o input.
+REQ-15 — Exit code di `verify`: 0 se ogni criterio nel perimetro è `SUPERATO` o `NON_APPLICABILE`, 1 altrimenti, 2 per errori di configurazione o input, compresi una spec senza criteri riconosciuti e un criterio con una fase non configurata, con o senza `--phase`.
 
 REQ-16 — Output: report Markdown leggibile e JSON con schema versionato. Ordinamento deterministico per ID.
 
@@ -113,7 +113,11 @@ REQ-17 — `maat manifest` genera `maat.manifest.json` con ID, definizioni, rela
 
 REQ-18 — `maat manifest --check` confronta il manifest generato con quello versionato e segnala: test rimossi che coprivano un criterio, criteri che perdono copertura, ID spariti. Se il criterio resta coperto e ha almeno tanti test nuovi quanti quelli spariti, la segnalazione dice che il test è stato rinominato o sostituito. L'exit code è 1 in entrambi i casi.
 
-REQ-28 — `maat manifest`, con e senza `--check`, avvisa su stderr se un file di risultati JUnit è più vecchio di un file di `tests.sources`. L'avviso non cambia né l'exit code né il manifest.
+REQ-28 — `maat manifest`, con e senza `--check`, avvisa su stderr se un file di risultati JUnit è più vecchio di un file di `tests.sources`. `maat verify` fa lo stesso, confrontando anche i file della spec. L'avviso non cambia l'exit code, il manifest né il report.
+
+REQ-29 — Se un test cita un ID con prefisso di criterio che non è definito né nella spec né in `maat.exceptions.yml`, il report di `verify` lo segnala con una nota. L'exit code non cambia.
+
+REQ-30 — Un'opzione valida per un altro comando, o un argomento in più, produce exit code 2 con il nome dell'opzione o dell'argomento.
 
 REQ-19 — `maat.exceptions.yml` ammette solo: ID non presenti nel testo (senza modificare la spec), riferimenti a verifiche manuali, responsabili.
 
@@ -195,6 +199,30 @@ Riferimenti: REQ-28, REQ-17. Fase: F1.
 Given: risultati JUnit scritti prima dell'ultima modifica a un sorgente di test.
 When: si esegue `maat manifest`, poi lo si ripete con risultati più recenti.
 Then: il primo avvisa su stderr indicando il file di risultati e il sorgente, il secondo no; exit code 0 e manifest identico in entrambi.
+
+AC-21 — Nessun verde senza criteri
+Riferimenti: REQ-07, REQ-14, REQ-15. Fase: F1.
+Given: una spec in cui Maat non riconosce criteri; una spec con criteri solo in F2.
+When: si eseguono `lint` e `verify` sulla prima, `verify --phase F1` sulla seconda.
+Then: sulla prima `lint` esce con 1 e `verify` con 2; sulla seconda il report segnala che il perimetro è vuoto.
+
+AC-22 — Fase non configurata
+Riferimenti: REQ-07, REQ-15. Fase: F1.
+Given: un criterio con `Fase: F7` e fasi configurate F1 e F2.
+When: si eseguono `lint` e `verify` senza `--phase`.
+Then: `lint` segnala un `error` con file e riga ed esce con 1; `verify` esce con 2.
+
+AC-23 — Avvisi di verify
+Riferimenti: REQ-28, REQ-29. Fase: F1.
+Given: risultati JUnit più vecchi della spec o dei sorgenti di test; un test che cita un criterio non definito.
+When: si esegue `maat verify`.
+Then: avviso su stderr nel primo caso, nota con l'ID nel report nel secondo; exit code invariato.
+
+AC-24 — Opzioni fuori posto
+Riferimenti: REQ-30. Fase: F1.
+Given: un progetto valido.
+When: si esegue `lint --in-review`, poi `verify F1`.
+Then: exit code 2 con l'opzione o l'argomento nel messaggio.
 
 AC-08 — Collaudo su sé stessa
 Riferimenti: OBJ-02. Fase: F1.
