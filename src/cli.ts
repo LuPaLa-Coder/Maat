@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { realpathSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -57,6 +57,11 @@ function checkUsage(command: string, options: readonly string[], args: readonly 
   if (extra !== undefined) throw new MaatError(`uso errato: ${extra} è un argomento in più per ${command}`, 2);
 }
 
+function packageVersion(): string {
+  const text = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  return (JSON.parse(text) as { version: string }).version;
+}
+
 async function loadResults(project: Project): Promise<TestResult[]> {
   const { config } = project;
   if (config.junit.length === 0) {
@@ -98,7 +103,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     });
     const command = positionals[0];
     if (values.version) {
-      io.stdout("0.1.0\n");
+      io.stdout(`${packageVersion()}\n`);
       return 0;
     }
     if (values.help || command === undefined) {

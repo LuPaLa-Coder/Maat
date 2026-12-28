@@ -1,4 +1,4 @@
-import { utimesSync } from "node:fs";
+import { readFileSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { junit, maat, makeProject, testcase } from "./helpers.js";
@@ -73,6 +73,11 @@ describe("avvisi di verify", () => {
 });
 
 describe("uso della riga di comando", () => {
+  it("--version stampa la versione di package.json", async () => {
+    const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
+    expect((await maat(["--version"], process.cwd())).out).toBe(`${version}\n`);
+  });
+
   it.each([
     [["lint", "--in-review"], "--in-review"],
     [["manifest", "--phase", "F1"], "--phase"],
